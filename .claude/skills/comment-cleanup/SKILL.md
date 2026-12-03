@@ -1,9 +1,9 @@
 ---
-name: delete-comment
-description: Sort the code comments in this repository into tautology, excuse, stale and decision record, then delete them, file issues or write ADRs. Use for /delete-comment, "delete comments", "clean up comments".
+name: comment-cleanup
+description: Sort the code comments in this repository into tautology, excuse, stale and decision record, then delete them, file issues or write ADRs. Use for /comment-cleanup, "delete comments", "clean up comments".
 ---
 
-# Delete comments
+# Comment cleanup
 
 Scope: the files or folder the user names, otherwise the whole repository.
 
