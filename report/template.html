@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Rebuilt by wpm-reader.py about once a minute; reload to pick it up. -->
 <meta http-equiv="refresh" content="60">
 <title>Typing Speed History</title>
 <style>
@@ -15,8 +14,8 @@
     --text-secondary: #52514e;
     --text-muted: #7b7a75;
     --grid: #e4e3df;
-    --series-1: #2a78d6;   /* WPM */
-    --series-2: #eb6834;   /* peak */
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
     --border: #e4e3df;
   }
   @media (prefers-color-scheme: dark) {
@@ -127,7 +126,7 @@
 
 <script>
 const DATA = /*DATA*/{"generated":"","today":"","settings":{},"days":[]}/*END*/;
-const MIN_MS = 10000;   // no WPM until 10 s of typing, same as the bar popup
+const MIN_MS = 10000;
 const LIMITS = { day: 60, week: 52, month: 120, year: 50 };
 const NAMES = { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" };
 
@@ -156,7 +155,6 @@ function agg(days) {
 function group(view) {
   const map = new Map();
   for (const d of DATA.days) { const k = keyOf[view](d.d); if (!map.has(k)) map.set(k, []); map.get(k).push(d); }
-  // Daily: show every calendar day in range, so idle days read as gaps.
   if (view === "day" && DATA.days.length) {
     const first = parse(DATA.days[0].d), last = parse(DATA.today || DATA.days[DATA.days.length - 1].d);
     for (const dt = new Date(first); dt <= last; dt.setDate(dt.getDate() + 1)) if (!map.has(iso(dt))) map.set(iso(dt), []);
@@ -181,7 +179,6 @@ function el(name, attrs, parent) {
   if (parent) parent.appendChild(e);
   return e;
 }
-// Bar with a 4px rounded top, square at the baseline.
 function barPath(x, y, w, h) {
   const r = Math.min(4, w / 2, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
@@ -215,7 +212,6 @@ function chart(container, rows, view, opts) {
     if (m != null) el("circle", { cx: x + bw / 2, cy: y(m), r: 4.5, fill: "var(--series-2)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
     if (i % every === 0 || i === rows.length - 1 && rows.length <= 10)
       el("text", { x: x + bw / 2, y: H - 8, "text-anchor": "middle" }, svg).textContent = label(view, r.key, true);
-    // Hit target: the whole column, not just the bar.
     const hit = el("rect", { x: L + i * slot, y: T, width: slot, height: H - T - B, fill: "transparent" }, svg);
     hit.addEventListener("mouseenter", () => {
       tip.innerHTML = `<b>${label(view, r.key, false)}</b><br>${opts.tip(r)}`;
@@ -226,7 +222,6 @@ function chart(container, rows, view, opts) {
     });
     hit.addEventListener("mouseleave", () => { tip.style.display = "none"; });
   });
-  // Direct label on the most recent value.
   const lastIdx = values.map((v, i) => v != null && v > 0 ? i : -1).filter(i => i >= 0).pop();
   if (lastIdx != null && opts.direct) {
     const x = L + lastIdx * slot + gap / 2 + bw / 2;
@@ -278,7 +273,6 @@ document.getElementById("note").textContent =
   `Net WPM: Backspace takes a letter back, Ctrl+Backspace a word, a held Backspace all it removed. Held letter keys count once, key mashing is dropped. WPM needs 10 s of typing to show. Peak = best ${s.peak_window_s} s of typing (at least ${s.peak_min_chars} chars). ` +
   `End trim: a ${(s.end_hesitation_ms / 1000).toFixed(2)} s hesitation in the last ${s.end_trim_keys} keys of a burst is dropped. History is recalculated when settings change.`;
 tiles();
-// The period lives in the URL hash so the 60 s refresh keeps it.
 const start = (location.hash || "#day").slice(1);
 render(NAMES[start] ? start : "day");
 document.querySelectorAll(".controls button").forEach(b => b.addEventListener("click", () => {

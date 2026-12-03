@@ -54,15 +54,13 @@ EVENT = struct.Struct("llHHI")
 KEY_BITMAP_BYTES = 96
 KEY_BACKSPACE = 14
 KEY_SPACE = 57
-ENTER_CODES = {28, 96}  # the text is sent or the line ends: earlier words are out of reach
-WORD_MEMORY_MS = 10_000  # after a pause this long the cursor may be somewhere else
-# Characters: number row, letter rows, Enter, Space, keypad, the ISO <> key.
+ENTER_CODES = {28, 96}
+WORD_MEMORY_MS = 10_000
 CHAR_CODES = (
     set(range(2, 14)) | set(range(16, 29)) | set(range(30, 42)) | {43}
     | set(range(44, 54)) | {55, 57} | set(range(71, 84)) | {86, 96, 98}
 )
 CTRL_MODS = {29, 97}
-# Held modifiers that turn a key into a shortcut. Shift and AltGr (100) are fine.
 SHORTCUT_MODS = {29, 97, 56, 125, 126}
 
 HOME = os.path.expanduser("~")
@@ -74,7 +72,7 @@ SETTINGS_PATH = CONFIG_DIR + "/settings.json"
 REPORT_PATH = DATA_DIR + "/report.html"
 TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "report", "template.html")
 FLUSH_EVERY_S = 60
-REPEAT_DEFAULT = (600, 25)  # Hyprland's own defaults: delay ms, repeats per second
+REPEAT_DEFAULT = (600, 25)
 
 
 def classify(code: int, held_mods: set) -> str | None:
@@ -186,7 +184,7 @@ def round_stat(d: dict | None) -> dict | None:
         return None
     out = dict(d)
     if out.get("active_ms", 0) < core.STAT_MIN_ACTIVE_MS:
-        out["wpm"] = None  # one quick burst is not an average yet
+        out["wpm"] = None
     for k in ("wpm", "peak"):
         if out.get(k) is not None:
             out[k] = round(out[k], 1)
@@ -215,7 +213,7 @@ def is_keyboard(fd: int) -> bool:
         if not _bit(_Ioctl.bits(fd, 0, 16), EV_KEY):
             return False
         keys = _Ioctl.bits(fd, EV_KEY, KEY_BITMAP_BYTES)
-        return all(_bit(keys, c) for c in (28, 30, 44, 57))  # Enter A Z Space
+        return all(_bit(keys, c) for c in (28, 30, 44, 57))
     except OSError:
         return False
 
@@ -230,8 +228,8 @@ class Reader:
         self.devices: dict[str, int] = {}
         self.denied = 0
         self.held: set[int] = set()
-        self.back_down_ms: int | None = None  # a recorded Backspace is being held
-        self.back_ctrl = False                # ...and it was Ctrl+Backspace
+        self.back_down_ms: int | None = None
+        self.back_ctrl = False
         self.words = core.WordTracker()
         self.repeat_delay_ms, self.repeat_rate = REPEAT_DEFAULT
         self.settings = load_settings()
@@ -260,7 +258,6 @@ class Reader:
         self.report_dirty = True
         self.load_day_cache()
 
-    # ---------- history ----------
     def load_day_cache(self) -> None:
         sig = core.math_signature(self.settings)
         cache = {}
@@ -330,7 +327,6 @@ class Reader:
         self.summary_dirty = True
         self.write_report()
 
-    # ---------- settings ----------
     def apply_settings(self, new: dict, persist: bool = True) -> None:
         new = core.clamp_settings(new)
         old_sig = core.math_signature(self.settings)
@@ -352,7 +348,6 @@ class Reader:
             self.settings_mtime = m
             self.apply_settings(load_settings(), persist=False)
 
-    # ---------- recording ----------
     def record(self, ms: int, delta: int) -> None:
         if self.paused or self.ignored:
             return
@@ -378,12 +373,12 @@ class Reader:
     def backspace_up(self, ms: int) -> None:
         """Backspace released: add the letters its auto-repeat removed."""
         down, self.back_down_ms = self.back_down_ms, None
-        if down is None or self.last_ms != down:  # another key came in between
+        if down is None or self.last_ms != down:
             return
         extra = core.held_repeats(ms - down, self.repeat_delay_ms, self.repeat_rate)
         if not extra:
             return
-        if self.back_ctrl:  # each repeat removed one more word
+        if self.back_ctrl:
             extra = min(255, sum(self.words.word_delete() for _ in range(extra)))
         else:
             self.words.erased(extra)
@@ -398,11 +393,8 @@ class Reader:
             self.back_down_ms = None
             self.words.reset()
 
-    # ---------- devices ----------
     def rescan(self) -> None:
         paths = set(glob.glob("/dev/input/event*"))
-        # Nodes already seen not to be keyboards are not probed again; a path
-        # that disappears is forgotten so a re-plugged node is checked afresh.
         self.not_keyboard &= paths
         for path in list(self.devices):
             if path not in paths:
@@ -462,12 +454,12 @@ class Reader:
                     ms = sec * 1000 + usec // 1000
                     if value == 0 and code == KEY_BACKSPACE:
                         self.backspace_up(ms)
-                    if value != 1:  # 0 = release, 2 = auto-repeat
+                    if value != 1:
                         continue
                     kind = classify(code, self.held)
                     self.back_down_ms = None
                     if kind is None or self.paused or self.ignored:
-                        self.words.reset()  # arrows, shortcuts, Tab...: the cursor moved
+                        self.words.reset()
                         continue
                     if self.last_ms is None or ms - self.last_ms > WORD_MEMORY_MS:
                         self.words.reset()
@@ -491,7 +483,6 @@ class Reader:
             if error.errno not in (errno.EAGAIN, errno.EWOULDBLOCK):
                 self.close_device(path)
 
-    # ---------- hyprland ----------
     def connect_hypr(self) -> None:
         if self.hypr is not None:
             return
@@ -550,7 +541,7 @@ class Reader:
             text = line.decode("utf-8", "replace")
             if text.startswith("activewindow>>"):
                 self.app, _, self.title = text[14:].partition(",")
-                self.words.reset()  # another window: another text
+                self.words.reset()
                 self.update_ignored()
             elif text.startswith("activewindowv2>>"):
                 self.address = text[16:].strip().removeprefix("0x")
@@ -560,7 +551,6 @@ class Reader:
                     self.title = title
                     self.update_ignored()
 
-    # ---------- stdin ----------
     def read_stdin(self) -> None:
         try:
             data = os.read(sys.stdin.fileno(), 65536)
@@ -618,7 +608,6 @@ class Reader:
             print(json.dumps({"type": "report", "path": REPORT_PATH}), flush=True)
         self.emit()
 
-    # ---------- output ----------
     def stats(self) -> dict:
         s = self.settings
         if self.summary_dirty:
@@ -673,15 +662,12 @@ class Reader:
                     f"{st['devices']} kbd{flags}")
         else:
             line = json.dumps(st, separators=(",", ":"))
-        # Idle output repeats itself: print only on change, plus a heartbeat
-        # every 10 s so a consumer can tell the reader is alive.
         now = time.monotonic()
         if line == self.last_out and now - self.last_out_at < 10.0:
             return
         self.last_out, self.last_out_at = line, now
         print(line, flush=True)
 
-    # ---------- main loop ----------
     def run(self) -> None:
         signal.signal(signal.SIGUSR1, lambda *_: self.set_paused(not self.paused))
         if self.stdin_open and not self.print_mode:
@@ -729,8 +715,6 @@ def main() -> int:
                     help="rebuild report.html from saved data, print its path and exit")
     args = ap.parse_args()
 
-    # Everything this writes is owner-only (0700 folders, 0600 files),
-    # whatever the session's umask.
     os.umask(0o077)
     lock_down()
 

@@ -2,9 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Owns the single wpm-reader.py process (one per shell, not per bar) and
-// exposes its once-a-second stats to the bar widget. All math and history
-// live in the reader; this file only relays commands to its stdin.
 Item {
   id: root
 
@@ -33,7 +30,6 @@ Item {
   function resetSession() { send({ cmd: "reset" }) }
   function togglePause() { send({ cmd: "toggle-pause" }) }
   function ignoreCurrent() { send({ cmd: "ignore-current" }) }
-  // Reader rebuilds report.html, answers {"type":"report"}, then we open it.
   function openReport() { send({ cmd: "report" }) }
   function ignoreRemove(pattern) { send({ cmd: "ignore-remove", pattern: pattern }) }
 
@@ -78,7 +74,6 @@ Item {
     onTriggered: reader.running = true
   }
 
-  // Forget earlier failures once the reader has stayed up for a minute.
   Timer {
     interval: 60000
     repeat: true

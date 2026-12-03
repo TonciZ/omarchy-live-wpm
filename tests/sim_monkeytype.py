@@ -40,16 +40,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 import wpm_core as core  # noqa: E402
 
-REPEAT_DELAY_MS = 250   # Hyprland input:repeat_delay used for the simulated holds
-REPEAT_PERIOD_MS = 25   # input:repeat_rate 40
+REPEAT_DELAY_MS = 250
+REPEAT_PERIOD_MS = 25
 
-# Each batch: (name, mode, length, typist habits). mode "time" = seconds,
-# "words" = word count. Habits:
-#   err     chance a key is the wrong letter
-#   leave   chance a mistake is never fixed
-#   ctrl    share of fixes done with one Ctrl+Backspace (whole word)
-#   hold    share of fixes of 3+ letters done by holding Backspace
-#   pause   chance per word of losing your place for 1-3 s
 BATCHES = [
     ("time 30, careful (2% mistakes)", "time", 30, dict(err=.02, leave=.0, ctrl=0, hold=0, pause=0)),
     ("time 30, typical (5% mistakes)", "time", 30, dict(err=.05, leave=.05, ctrl=0, hold=0, pause=0)),
@@ -139,11 +132,11 @@ def run_test(seed: int, mode: str, length: int, habits: dict, pools, speed: floa
     limit_ms = length * 1000 if mode == "time" else None
 
     presses: list = []
-    inputs: list[str] = []      # committed words, as typed
-    cur = ""                    # text of the word being typed
+    inputs: list[str] = []
+    cur = ""
     now = 0.0
     first = True
-    notice_in = None            # keys until the typist notices a mistake
+    notice_in = None
     extra_wait = 0.0
 
     def press(kind: str, n: int = 1, pool=None) -> bool:
@@ -173,7 +166,7 @@ def run_test(seed: int, mode: str, length: int, habits: dict, pools, speed: floa
                 if not press("holdback", k, del_pool):
                     break
                 cur = cur[:wrong_at]
-                extra_wait = hold_ms(k)  # the key stays down
+                extra_wait = hold_ms(k)
             else:
                 for _ in range(k):
                     if not press("back", 1, del_pool):
@@ -183,7 +176,6 @@ def run_test(seed: int, mode: str, length: int, habits: dict, pools, speed: floa
             notice_in = None
             continue
         if len(cur) >= len(target) or target[len(cur)] == " ":
-            # word finished: a mistake still in it is either fixed now or left
             if wrong_at is not None and notice_in is not None:
                 notice_in = 0
                 continue
@@ -194,7 +186,7 @@ def run_test(seed: int, mode: str, length: int, habits: dict, pools, speed: floa
                     break
                 inputs.append(cur + " ")
             else:
-                inputs.append(cur)  # last word of a words test: no space
+                inputs.append(cur)
             cur = ""
             notice_in = None
             continue
@@ -232,7 +224,7 @@ def widget_wpm(presses, settings: dict, fixes: set):
     """What the widget would show for these key presses."""
     events = []
     prev = None
-    words = core.WordTracker()  # used the way wpm-reader.py uses it
+    words = core.WordTracker()
     for ms, kind, n in presses:
         if kind in ("char", "space"):
             words.typed(kind == "space")
@@ -247,7 +239,6 @@ def widget_wpm(presses, settings: dict, fixes: set):
         events.append(core.encode(None if prev is None else ms - prev, delta))
         prev = ms
         if kind == "holdback" and "oldhold" not in fixes:
-            # as wpm-reader.py does: at key-up, the repeats estimated from the hold
             held = hold_ms(n)
             extra = core.held_repeats(held, REPEAT_DELAY_MS, 1000 // REPEAT_PERIOD_MS)
             if extra:
@@ -263,7 +254,7 @@ def make_tests(pools, round_no: int = 1):
     for b, (name, mode, length, habits) in enumerate(BATCHES):
         for i in range(10):
             seed = (round_no - 1) * 10000 + b * 100 + i
-            speed = random.Random(seed + 7).uniform(0.6, 1.15)   # about 60 to 110 raw wpm
+            speed = random.Random(seed + 7).uniform(0.6, 1.15)
             tests.append((b, i, run_test(seed, mode, length, habits, pools, speed)))
     return tests
 
