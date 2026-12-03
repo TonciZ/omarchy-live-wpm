@@ -4,8 +4,6 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Bar label ("72 wpm") + popup with live/session numbers, history and three
-// sliders. State comes from Service.qml (wpm-reader.py).
 Panel {
   id: root
   moduleName: "io.github.tonciz.live-wpm"
@@ -22,7 +20,6 @@ Panel {
   readonly property var liveWpm: st ? st.live : null
   readonly property color fg: root.bar ? root.bar.foreground : "white"
   readonly property bool typing: !root.idle && !root.paused && !root.ignored
-  // The shell has no green; read the theme's own from colors.toml.
   property color green: "#2d9a48"
   FileView {
     path: Commons.Color.currentThemePath + "/colors.toml"
@@ -45,7 +42,6 @@ Panel {
     if (key === "peak_min_chars") return v + " chars"
     return v + " s"
   }
-  // "com\\.nvidia\\.geforcenow" -> "com.nvidia.geforcenow", ".*GeForce NOW.*" -> "…GeForce NOW…"
   function prettyPattern(p) {
     return String(p).replace(/\.\*/g, "…").replace(/\\(.)/g, "$1")
   }
@@ -72,16 +68,13 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    // Leading spaces reserve room for the activity dot, so the number never shifts.
     text: "  " + (root.paused ? "󰏤 wpm" : root.n(root.liveWpm) + " wpm")
     fontSize: Style.font.caption
     horizontalMargin: 6
-    // Always bright; only a missing number ("–") is faint.
     dimmed: root.liveWpm === null && !root.paused
     tooltipText: "Typing speed: " + root.stateText
     onPressed: function() { root.toggle() }
 
-    // Green while typing, off when idle, paused or in an ignored app.
     Rectangle {
       width: Math.max(5, Math.round(Style.font.caption * 0.45))
       height: width
@@ -116,7 +109,6 @@ Panel {
         anchors.top: parent.top
         spacing: Style.space(12)
 
-        // ---- header
         Column {
           width: parent.width
           spacing: Style.space(2)
@@ -139,7 +131,6 @@ Panel {
           }
         }
 
-        // ---- big numbers
         Row {
           width: parent.width
           Repeater {
@@ -171,7 +162,6 @@ Panel {
 
         PanelSeparator { foreground: root.fg }
 
-        // ---- history
         PanelSectionHeader { text: "HISTORY  ·  WPM / PEAK / TYPING TIME"; foreground: root.fg; fontFamily: root.fontFamily }
 
         Column {
@@ -227,9 +217,6 @@ Panel {
 
         PanelSeparator { foreground: root.fg }
 
-        // ---- settings: the three that are worth a slider. The other rules
-        // (minimum burst, end hesitation, peak window/minimum) are fixed here;
-        // settings.json still takes them.
         PanelSectionHeader { text: "SETTINGS  ·  HISTORY IS RECALCULATED"; foreground: root.fg; fontFamily: root.fontFamily }
 
         Repeater {
@@ -295,7 +282,6 @@ Panel {
           }
         }
 
-        // ---- actions
         Row {
           width: parent.width
           spacing: Style.space(6)
@@ -343,7 +329,6 @@ Panel {
 
         PanelSeparator { foreground: root.fg }
 
-        // ---- ignored apps (matched against app or window title)
         PanelSectionHeader { text: "IGNORED APPS  ·  APP OR WINDOW TITLE"; foreground: root.fg; fontFamily: root.fontFamily }
 
         Column {

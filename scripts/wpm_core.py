@@ -40,12 +40,6 @@ from __future__ import annotations
 
 BREAK_MS = 60_000
 
-# name: (minimum, maximum, default)
-# The popup has a slider for the first three only. The ranges are kept to what
-# gives a sensible number: on 14 days of real typing a 0.5 s cutoff already
-# reads a third too high and beyond 2 s thinking counts as typing.
-# The rest are fixed for normal use; settings.json or `wpm-reader.py --set`
-# can still change them.
 SETTINGS = {
     "pause_cutoff_ms": (500, 2000, 1000),
     "end_trim_keys": (0, 3, 1),
@@ -56,14 +50,11 @@ SETTINGS = {
     "end_hesitation_ms": (250, 1500, 400),
 }
 SLIDERS = ("pause_cutoff_ms", "end_trim_keys", "live_window_s")
-# Regexes, matched (whole, case-insensitive) against the focused window's app
-# class and its title (a title match catches a game streamed in a browser tab).
-# Empty by default: add apps from the popup ("Ignore current app").
 DEFAULT_IGNORE_APPS: list = []
-MASH_GAP_MS = 30  # keys this close together arrived (nearly) at once
-MASH_SHARE = 0.4  # a burst with this share of such gaps is mashing, not typing
-LIVE_MIN_ACTIVE_MS = 2000  # live gauge shows nothing until this much typing
-STAT_MIN_ACTIVE_MS = 10_000  # session/day/... WPM shows nothing until this much
+MASH_GAP_MS = 30
+MASH_SHARE = 0.4
+LIVE_MIN_ACTIVE_MS = 2000
+STAT_MIN_ACTIVE_MS = 10_000
 
 
 def default_settings() -> dict:
@@ -142,7 +133,7 @@ class WordTracker:
         if space:
             self.spaces += 1
             return
-        if self.spaces:  # a new word starts
+        if self.spaces:
             self.earlier.append((self.letters, self.spaces))
             del self.earlier[:-self.MAX_WORDS]
             self.letters = self.spaces = 0
@@ -204,8 +195,8 @@ def counted_pieces(events, cutoff_ms: int, min_keys: int,
     cur_deltas: list[int] = []
     cur_typed = 0
     cur_deleted = 0
-    cur_inside = 0  # events after the burst's first one (each has a real gap)
-    cur_fast = 0    # how many of those gaps are <= MASH_GAP_MS
+    cur_inside = 0
+    cur_fast = 0
 
     def flush() -> None:
         nonlocal bursts, stray
@@ -227,7 +218,7 @@ def counted_pieces(events, cutoff_ms: int, min_keys: int,
             cur_gaps, cur_deltas, cur_typed, cur_deleted = [], [], 0, 0
             cur_inside = cur_fast = 0
             started = True
-            if delta < 0:  # a deletion opening a burst still costs chars
+            if delta < 0:
                 cur_gaps.append(0)
                 cur_deltas.append(delta)
         else:

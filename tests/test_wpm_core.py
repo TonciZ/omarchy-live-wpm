@@ -9,8 +9,8 @@ SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "script
 sys.path.insert(0, SCRIPTS)
 import wpm_core as core  # noqa: E402
 
-GAME_PATTERNS = [r"com\.nvidia\.geforcenow", r".*GeForce NOW.*"]  # an app class and a window title
-GAP_70 = 12000 / 70 / 1  # ms per char at 70 wpm (= 171.4)
+GAME_PATTERNS = [r"com\.nvidia\.geforcenow", r".*GeForce NOW.*"]
+GAP_70 = 12000 / 70 / 1
 
 
 def stream(n_chars, gap_ms, first_gap=None):
@@ -31,10 +31,10 @@ class CoreMath(unittest.TestCase):
         r = core.summarize(events, self.s)
         self.assertAlmostEqual(r["wpm"], 70, delta=0.5)
         self.assertEqual(r["bursts"], 10)
-        self.assertEqual(r["chars"], 590)  # fencepost: 59 per burst
+        self.assertEqual(r["chars"], 590)
 
     def test_end_trim_drops_read_over_then_enter(self):
-        events = stream(40, 200) + [core.encode(800, True)]   # read over 0.8 s, Enter
+        events = stream(40, 200) + [core.encode(800, True)]
         r = core.summarize(events, self.s)
         self.assertEqual(r["chars"], 39)
         self.assertEqual(r["active_ms"], 39 * 200)
@@ -42,7 +42,7 @@ class CoreMath(unittest.TestCase):
 
     def test_end_trim_default_is_the_last_key_only(self):
         self.assertEqual(self.s["end_trim_keys"], 1)
-        tail = [core.encode(600, True), core.encode(200, True)]     # hesitation, then 2 more keys
+        tail = [core.encode(600, True), core.encode(200, True)]
         r = core.summarize(stream(40, 200) + tail, self.s)
         self.assertEqual(r["chars"], 41)
         self.assertEqual(r["active_ms"], 39 * 200 + 600 + 200)
@@ -52,7 +52,7 @@ class CoreMath(unittest.TestCase):
         tail = [core.encode(600, True), core.encode(200, True), core.encode(200, True)]
         r = core.summarize(stream(40, 200) + tail, self.s)
         self.assertEqual(r["chars"], 39)
-        r = core.summarize(stream(40, 200) + tail + [core.encode(200, True)], self.s)  # 4 keys: mid-burst
+        r = core.summarize(stream(40, 200) + tail + [core.encode(200, True)], self.s)
         self.assertEqual(r["chars"], 43)
 
     def test_end_trim_mid_hesitation_still_counts(self):
@@ -60,7 +60,7 @@ class CoreMath(unittest.TestCase):
         self.assertEqual(core.summarize(events, self.s)["active_ms"], 19 * 200 + 800 + 19 * 200)
 
     def test_end_trim_keeps_deletion_penalty(self):
-        events = stream(40, 200) + [core.encode(700, False)]  # pause, then a fix
+        events = stream(40, 200) + [core.encode(700, False)]
         r = core.summarize(events, self.s)
         self.assertEqual(r["chars"], 38)
         self.assertEqual(r["active_ms"], 39 * 200)
@@ -76,14 +76,14 @@ class CoreMath(unittest.TestCase):
         self.assertAlmostEqual(core.live(events + [core.encode(900, True)], self.s), before)
 
     def test_short_burst_ignored(self):
-        events = stream(3, 80)  # "Yes" in 160 ms = 225 wpm naive
+        events = stream(3, 80)
         r = core.summarize(events, self.s)
         self.assertEqual(r["chars"], 0)
         self.assertIsNone(r["wpm"])
 
     def test_short_burst_counts_with_low_minimum(self):
         self.s["min_burst_keys"] = 3
-        events = stream(4, 500 / 3)  # Y e s Space, 3 gaps in 0.5 s
+        events = stream(4, 500 / 3)
         r = core.summarize(events, self.s)
         self.assertEqual(r["chars"], 3)
         self.assertAlmostEqual(r["wpm"], 72, delta=0.5)
@@ -92,7 +92,7 @@ class CoreMath(unittest.TestCase):
         events = stream(20, 200)
         events.insert(10, core.encode(200, False))
         r = core.summarize(events, self.s)
-        self.assertEqual(r["chars"], 18)  # 19 counted typed - 1 deleted
+        self.assertEqual(r["chars"], 18)
         self.assertEqual(r["active_ms"], 20 * 200)
 
     def test_word_delete_takes_word_back(self):
@@ -100,7 +100,7 @@ class CoreMath(unittest.TestCase):
         self.assertEqual(core.summarize(events, self.s)["chars"], 29 - 6)
 
     def test_fix_after_pause_still_costs(self):
-        events = stream(30, 200) + [core.encode(4000, -6)]  # pause, then Ctrl+Backspace
+        events = stream(30, 200) + [core.encode(4000, -6)]
         self.assertEqual(core.summarize(events, self.s)["chars"], 29 - 6)
         events = stream(30, 200) + [core.encode(4000, False)] * 3
         self.assertEqual(core.summarize(events, self.s)["chars"], 29 - 3)
@@ -124,12 +124,12 @@ class CoreMath(unittest.TestCase):
 
     def test_mashed_burst_is_dropped(self):
         mash = [core.encode(5000, True)] + [core.encode(g, True) for g in (0, 22, 45, 22, 0) * 20]
-        r = core.summarize(mash, self.s)   # 100 keys in 1.8 s = 670 wpm naive
+        r = core.summarize(mash, self.s)
         self.assertEqual((r["chars"], r["active_ms"], r["bursts"]), (0, 0, 0))
         self.assertIsNone(r["peak"])
 
     def test_mashing_does_not_set_the_peak(self):
-        typing = stream(400, 150)          # 80 wpm for a minute
+        typing = stream(400, 150)
         mash = [core.encode(5000, True)] + [core.encode(g, True) for g in (0, 22, 45, 22, 0) * 400]
         r = core.summarize(typing + mash + stream(400, 150, first_gap=5000), self.s)
         self.assertAlmostEqual(r["peak"], 80, delta=0.5)
@@ -137,7 +137,6 @@ class CoreMath(unittest.TestCase):
         self.assertEqual(r["bursts"], 2)
 
     def test_fast_typing_with_rollover_is_not_mashing(self):
-        # 150 wpm with every third key rolled over (33 % of gaps under 30 ms)
         events = [core.encode(5000, True)] + [core.encode(g, True) for g in (20, 110, 110) * 30]
         r = core.summarize(events, self.s)
         self.assertEqual(r["bursts"], 1)
@@ -160,20 +159,20 @@ class CoreMath(unittest.TestCase):
 
     def test_word_tracker(self):
         w = core.WordTracker()
-        self.assertEqual(w.word_delete(), 1)            # nothing known: one letter
+        self.assertEqual(w.word_delete(), 1)
         for word in ("hello", "big", "world"):
             for _ in word:
                 w.typed(False)
             w.typed(True)
-        self.assertEqual(w.word_delete(), 6)            # "world "
-        self.assertEqual(w.word_delete(), 4)            # "big "
-        w.typed(False); w.typed(False)                  # "hello ab"
-        w.erased(1)                                     # "hello a"
-        self.assertEqual(w.word_delete(), 1)            # "a"
-        w.erased(2)                                     # "hell"
+        self.assertEqual(w.word_delete(), 6)
         self.assertEqual(w.word_delete(), 4)
-        self.assertEqual(w.word_delete(), 1)            # empty again
-        w.erased(5)                                     # nothing to erase: no error
+        w.typed(False); w.typed(False)
+        w.erased(1)
+        self.assertEqual(w.word_delete(), 1)
+        w.erased(2)
+        self.assertEqual(w.word_delete(), 4)
+        self.assertEqual(w.word_delete(), 1)
+        w.erased(5)
         w.typed(False); w.reset()
         self.assertEqual(w.word_delete(), 1)
 
@@ -187,13 +186,13 @@ class CoreMath(unittest.TestCase):
         self.assertEqual(len(w.earlier), core.WordTracker.MAX_WORDS)
 
     def test_held_repeats(self):
-        self.assertEqual(core.held_repeats(249, 250, 40), 0)    # a tap, or a slow press
+        self.assertEqual(core.held_repeats(249, 250, 40), 0)
         self.assertEqual(core.held_repeats(250, 250, 40), 1)
         self.assertEqual(core.held_repeats(274, 250, 40), 1)
         self.assertEqual(core.held_repeats(275, 250, 40), 2)
         self.assertEqual(core.held_repeats(1250, 250, 40), 41)
         self.assertEqual(core.held_repeats(60000, 250, 40), 255)
-        self.assertEqual(core.held_repeats(900, 0, 0), 0)       # repeat turned off
+        self.assertEqual(core.held_repeats(900, 0, 0), 0)
 
     def test_pause_below_cutoff_counts_as_active(self):
         events = stream(20, 200) + stream(20, 200, first_gap=900)
@@ -205,15 +204,15 @@ class CoreMath(unittest.TestCase):
         self.assertGreater(r2["wpm"], r["wpm"])
 
     def test_peak_needs_full_window(self):
-        events = stream(60, 100)  # 120 wpm but only ~6 s
+        events = stream(60, 100)
         self.assertIsNone(core.summarize(events, self.s)["peak"])
         events = stream(400, 100) + stream(400, 200, first_gap=5000)
         peak = core.summarize(events, self.s)["peak"]
         self.assertAlmostEqual(peak, 120, delta=0.5)
 
     def test_combine_weights_by_time_not_days(self):
-        a = core.summarize(stream(21, 120), {**self.s, "min_burst_keys": 1})   # 100 wpm, short
-        b = core.summarize(stream(1001, 200), self.s)                           # 60 wpm, long
+        a = core.summarize(stream(21, 120), {**self.s, "min_burst_keys": 1})
+        b = core.summarize(stream(1001, 200), self.s)
         c = core.combine([a, b])
         self.assertAlmostEqual(c["wpm"], (1020 * 12000) / (20 * 120 + 1000 * 200), places=6)
         self.assertLess(c["wpm"], 62)
@@ -257,16 +256,16 @@ class ReaderBehaviour(unittest.TestCase):
 
     def test_classify(self):
         c = self.mod.classify
-        self.assertEqual(c(30, set()), "char")          # A
-        self.assertEqual(c(30, {42}), "char")           # Shift+A
-        self.assertEqual(c(30, {100}), "char")          # AltGr
-        self.assertEqual(c(57, set()), "char")          # Space
-        self.assertIsNone(c(46, {29}))                  # Ctrl+C
-        self.assertIsNone(c(30, {125}))                 # Super+A
-        self.assertIsNone(c(103, set()))                # Up arrow
+        self.assertEqual(c(30, set()), "char")
+        self.assertEqual(c(30, {42}), "char")
+        self.assertEqual(c(30, {100}), "char")
+        self.assertEqual(c(57, set()), "char")
+        self.assertIsNone(c(46, {29}))
+        self.assertIsNone(c(30, {125}))
+        self.assertIsNone(c(103, set()))
         self.assertEqual(c(14, set()), "backspace")
-        self.assertEqual(c(14, {29}), "backspace")      # Ctrl+Backspace (sized by the word tracker)
-        self.assertIsNone(c(14, {125}))                 # Super+Backspace
+        self.assertEqual(c(14, {29}), "backspace")
+        self.assertIsNone(c(14, {125}))
 
     def feed(self, rows):
         """Push raw kernel input events (ms, code, value) through read_device."""
@@ -281,16 +280,16 @@ class ReaderBehaviour(unittest.TestCase):
     def test_held_key_counts_once(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 5000
         rows = [(now, 23, 1)] + [(now + 250 + 25 * i, 23, 2) for i in range(40)] + [(now + 1300, 23, 0)]
-        self.feed(rows)                                 # "i" stuck for 1.3 s: 40 auto-repeats
+        self.feed(rows)
         self.assertEqual(len(self.r.today), 1)
         self.assertEqual(core.decode(self.r.today[0])[1], 1)
 
     def test_held_key_inside_a_word_adds_no_chars(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 9000
         rows = []
-        for i in range(20):                             # 20 keys, 150 ms apart
+        for i in range(20):
             rows += [(now + 150 * i, 30 + i % 9, 1), (now + 150 * i + 60, 30 + i % 9, 0)]
-        rows += [(now + 150 * 9 + 70 + 10 * i, 30, 2) for i in range(6)]   # repeats in between
+        rows += [(now + 150 * 9 + 70 + 10 * i, 30, 2) for i in range(6)]
         rows.sort()
         self.feed(rows)
         r = core.summarize(self.r.today, self.r.settings)
@@ -311,21 +310,21 @@ class ReaderBehaviour(unittest.TestCase):
     def test_ctrl_backspace_takes_the_word_back(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 9000
         self.r.repeat_delay_ms, self.r.repeat_rate = 250, 40
-        rows, t = self.type_keys(now, [35, 18, 38, 38, 24, 57, 17, 24, 19])     # "hello wor"
-        more, t = self.type_keys(t, [14], held=(29,))                           # Ctrl+Backspace
+        rows, t = self.type_keys(now, [35, 18, 38, 38, 24, 57, 17, 24, 19])
+        more, t = self.type_keys(t, [14], held=(29,))
         self.feed(rows + more)
         self.assertEqual(self.deltas(), [1] * 9 + [-3])
-        more, t = self.type_keys(t, [14], held=(97,))                           # again, right Ctrl
+        more, t = self.type_keys(t, [14], held=(97,))
         self.feed(more)
-        self.assertEqual(self.deltas()[-1], -6)                                 # "hello "
+        self.assertEqual(self.deltas()[-1], -6)
         more, t = self.type_keys(t, [14], held=(29,))
         self.feed(more)
-        self.assertEqual(self.deltas()[-1], -1)                                 # nothing known
+        self.assertEqual(self.deltas()[-1], -1)
 
     def test_ctrl_backspace_after_backspaces_takes_what_is_left(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 9000
         self.r.repeat_delay_ms, self.r.repeat_rate = 250, 40
-        rows, t = self.type_keys(now, [30, 31, 32, 33, 34, 14, 14])             # 5 letters, 2 back
+        rows, t = self.type_keys(now, [30, 31, 32, 33, 34, 14, 14])
         more, t = self.type_keys(t, [14], held=(29,))
         self.feed(rows + more)
         self.assertEqual(self.deltas(), [1] * 5 + [-1, -1, -3])
@@ -338,7 +337,7 @@ class ReaderBehaviour(unittest.TestCase):
             self.r.today = self.mod.array.array("i")
             rows, t = self.type_keys(now, [30, 31, 32, 33, 34])
             if codes is None:
-                more, t = self.type_keys(t, [30], held=(29,))                   # Ctrl+A
+                more, t = self.type_keys(t, [30], held=(29,))
             else:
                 more, t = self.type_keys(t, codes)
             last, t = self.type_keys(t, [14], held=(29,))
@@ -347,13 +346,13 @@ class ReaderBehaviour(unittest.TestCase):
             now = t + 500
         self.r.today = self.mod.array.array("i")
         rows, t = self.type_keys(now, [30, 31, 32, 33, 34])
-        last, t = self.type_keys(t + 11000, [14], held=(29,))                   # 11 s later
+        last, t = self.type_keys(t + 11000, [14], held=(29,))
         self.feed(rows + last)
         self.assertEqual(self.deltas()[-1], -1, "long pause")
         self.r.today = self.mod.array.array("i")
         rows, t = self.type_keys(t + 500, [30, 31, 32, 33, 34])
         self.feed(rows)
-        self.r.words.reset()                                                    # as a window switch does
+        self.r.words.reset()
         last, t = self.type_keys(t, [14], held=(29,))
         self.feed(last)
         self.assertEqual(self.deltas()[-1], -1, "window switch")
@@ -361,7 +360,7 @@ class ReaderBehaviour(unittest.TestCase):
     def test_shift_does_not_break_a_word(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 9000
         self.r.repeat_delay_ms, self.r.repeat_rate = 250, 40
-        rows, t = self.type_keys(now, [30], held=(42,))                         # capital letter
+        rows, t = self.type_keys(now, [30], held=(42,))
         more, t = self.type_keys(t, [31, 32, 33])
         last, t = self.type_keys(t, [14], held=(29,))
         self.feed(rows + more + last)
@@ -370,18 +369,18 @@ class ReaderBehaviour(unittest.TestCase):
     def test_ctrl_backspace_costs_the_word_in_a_burst(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 20000
         self.r.repeat_delay_ms, self.r.repeat_rate = 250, 40
-        rows, t = self.type_keys(now, ([30] * 5 + [57]) * 5 + [30] * 5)         # 5 words + "aaaaa"
+        rows, t = self.type_keys(now, ([30] * 5 + [57]) * 5 + [30] * 5)
         more, t = self.type_keys(t, [14], held=(29,))
-        again, t = self.type_keys(t, [30] * 5 + [57])                           # retype it
+        again, t = self.type_keys(t, [30] * 5 + [57])
         self.feed(rows + more + again)
         r = core.summarize(self.r.today, self.r.settings)
-        self.assertEqual(r["chars"], 34 - 5 + 6)        # net text: 6 words of 5 + 5 spaces, less the first key
+        self.assertEqual(r["chars"], 34 - 5 + 6)
 
     def test_held_ctrl_backspace_takes_a_word_per_repeat(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 20000
         self.r.repeat_delay_ms, self.r.repeat_rate = 250, 40
-        rows, t = self.type_keys(now, ([30] * 4 + [57]) * 4)                    # 4 words of 4 + space
-        rows += [(t - 5, 29, 1), (t, 14, 1), (t + 290, 14, 0), (t + 300, 29, 0)]   # held: 2 repeats
+        rows, t = self.type_keys(now, ([30] * 4 + [57]) * 4)
+        rows += [(t - 5, 29, 1), (t, 14, 1), (t + 290, 14, 0), (t + 300, 29, 0)]
         self.feed(rows)
         self.assertEqual(self.deltas()[-2:], [-5, -10])
 
@@ -394,8 +393,6 @@ class ReaderBehaviour(unittest.TestCase):
     def test_held_backspace_takes_its_repeats_too(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 5000
         self.r.repeat_delay_ms, self.r.repeat_rate = 250, 40
-        # held 0.75 s: the desktop repeats at 250, 275, ... 750 ms = 21 more letters.
-        # The kernel's own repeat events (value 2) are not what is counted.
         rows = [(now, 14, 1)] + [(now + 250 + 33 * i, 14, 2) for i in range(15)] + [(now + 750, 14, 0)]
         self.feed(rows)
         self.assertEqual([core.decode(v) for v in self.r.today], [(core.BREAK_MS, -1), (750, -21)])
@@ -403,10 +400,10 @@ class ReaderBehaviour(unittest.TestCase):
     def test_held_backspace_costs_chars_and_time_in_a_burst(self):
         now = int(dt.datetime.now().timestamp() * 1000) - 9000
         self.r.repeat_delay_ms, self.r.repeat_rate = 250, 40
-        rows = [(now + 150 * i, 30, 1) for i in range(30)]           # 30 letters
+        rows = [(now + 150 * i, 30, 1) for i in range(30)]
         t = now + 150 * 30
-        rows += [(t, 14, 1), (t + 500, 14, 0)]                       # hold: 1 + 11 letters back
-        rows += [(t + 600 + 150 * i, 30, 1) for i in range(12)]      # retype 12
+        rows += [(t, 14, 1), (t + 500, 14, 0)]
+        rows += [(t + 600 + 150 * i, 30, 1) for i in range(12)]
         self.feed(rows)
         r = core.summarize(self.r.today, self.r.settings)
         self.assertEqual(r["chars"], 29 - 12 + 12)
@@ -432,7 +429,7 @@ class ReaderBehaviour(unittest.TestCase):
         self.r.day = "2026-11-03"
         self.r.today = self.mod.array.array("i")
         for i in range(30):
-            self.r.record(start + i * 150, True)  # 4.5 s of typing over midnight
+            self.r.record(start + i * 150, True)
         self.assertEqual(self.r.day, "2026-11-04")
         self.assertIn("2026-11-03", self.r.day_cache)
         before = self.r.day_cache["2026-11-03"]["keys"]
@@ -467,7 +464,7 @@ class ReaderBehaviour(unittest.TestCase):
         self.r.command({"cmd": "ignore-current"})
         self.assertIn(r"org\.some\.Game", self.r.settings["ignore_apps"])
         self.assertTrue(self.r.ignored)
-        self.r.command({"cmd": "defaults"})        # sliders only, list kept
+        self.r.command({"cmd": "defaults"})
         self.assertIn(r"org\.some\.Game", self.r.settings["ignore_apps"])
         self.r.command({"cmd": "ignore-remove", "pattern": r"org\.some\.Game"})
         self.assertFalse(self.r.ignored)
@@ -482,11 +479,11 @@ class ReaderBehaviour(unittest.TestCase):
         self.assertEqual(one, 1)
         self.assertEqual(self.r.day_cache[day]["bursts"], 2)
         self.r.command({"cmd": "defaults"})
-        self.assertEqual(self.r.settings, core.default_settings())  # list was default anyway
+        self.assertEqual(self.r.settings, core.default_settings())
         self.assertEqual(self.r.day_cache[day]["bursts"], 1)
 
     def test_week_is_sum_of_chars_over_time(self):
-        for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):  # Mon, Tue
+        for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
             self.mod.save_day(day, self.mod.array.array("i", stream(101, gap)))
         self.r.day = "2026-11-04"
         self.r.today = self.mod.array.array("i")
