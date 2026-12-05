@@ -492,5 +492,13 @@ class ReaderBehaviour(unittest.TestCase):
         self.assertAlmostEqual(st["week"]["wpm"], 200 * 12000 / (100 * 200 + 100 * 100), delta=0.1)
 
 
+    def test_report_reads_the_minimum_from_its_data(self):
+        self.r.write_report()
+        with open(self.mod.REPORT_PATH, encoding="utf-8") as f:
+            page = f.read()
+        self.assertIn('"min_ms":%d' % core.STAT_MIN_ACTIVE_MS, page)
+        self.assertIn("const MIN_MS = DATA.min_ms;", page)
+
+
 if __name__ == "__main__":
     unittest.main()

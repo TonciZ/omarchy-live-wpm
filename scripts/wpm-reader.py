@@ -306,7 +306,7 @@ class Reader:
                      "peak": None if v.get("peak") is None else round(v["peak"], 1)}
                     for d, v in sorted(days.items()) if v.get("keys")]
             data = {"generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "today": self.day,
-                    "settings": self.settings, "days": rows}
+                    "settings": self.settings, "days": rows, "min_ms": core.STAT_MIN_ACTIVE_MS}
             blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
             head, rest = template.split("/*DATA*/", 1)
             _, tail = rest.split("/*END*/", 1)
