@@ -572,6 +572,8 @@ class Reader:
                 if addr.removeprefix("0x") == self.address and self.address:
                     self.title = title
                     self.update_ignored()
+            elif text.startswith("configreloaded>>"):
+                self.read_repeat_settings()
 
     def read_stdin(self) -> None:
         try:

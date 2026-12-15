@@ -3,6 +3,7 @@ import datetime as dt
 import importlib.util
 import io
 import os
+import socket
 import sys
 import tempfile
 import time
@@ -582,6 +583,20 @@ class ReaderBehaviour(unittest.TestCase):
         finally:
             os.umask(umask)
         self.assertEqual(self.mod.load_settings()["ignore_apps"], ["steam", "discord"])
+
+    def test_repeat_rate_is_read_again_after_a_config_reload(self):
+        def run(cmd, **kw):
+            value = 400 if cmd[2] == "input:repeat_delay" else 40
+            return types.SimpleNamespace(stdout='{"int": %d}' % value)
+        a, b = socket.socketpair()
+        a.setblocking(False)
+        self.r.hypr = a
+        b.sendall(b"configreloaded>>\n")
+        with unittest.mock.patch.object(self.mod.subprocess, "run", run):
+            self.r.read_hypr()
+        a.close()
+        b.close()
+        self.assertEqual((self.r.repeat_delay_ms, self.r.repeat_rate), (400, 40))
 
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
