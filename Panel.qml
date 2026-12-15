@@ -134,7 +134,8 @@ Panel {
           Text {
             textFormat: Text.PlainText
             text: root.stateText.toUpperCase() + root.stateSuffix
-            color: root.st && root.st.status !== "ready" ? (root.bar ? root.bar.urgent : root.fg) : root.dim
+            color: (root.st ? root.st.status !== "ready" : (!!root.svc && root.svc.status === "error"))
+              ? (root.bar ? root.bar.urgent : root.fg) : root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
             font.bold: true
