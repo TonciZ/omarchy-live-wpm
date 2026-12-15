@@ -155,7 +155,7 @@ Panel {
           }
           Text {
             visible: root.st !== null && root.st.status === "permission-denied"
-            text: "Add yourself to the input group: sudo gpasswd -a $USER input, then log in again"
+            text: "Add yourself to the input group, then log in again:\nsudo gpasswd -a \"$USER\" input"
             color: root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
