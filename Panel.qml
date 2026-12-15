@@ -80,6 +80,8 @@ Panel {
     horizontalMargin: 6
     dimmed: root.liveWpm === null && !root.paused
     tooltipText: "Typing speed: " + root.stateText + root.stateSuffix
+      + (root.st && root.st.today && root.st.today.wpm !== null && root.st.today.wpm !== undefined
+        ? "  ·  today " + root.n(root.st.today.wpm) + " wpm, " + root.dur(root.st.today.active_s) : "")
       + (root.st === null && root.svc && root.svc.detail ? " · " + root.svc.detail : "")
     onPressed: function() { root.toggle() }
 
