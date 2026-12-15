@@ -425,6 +425,10 @@ class Reader:
         fd = self.devices.pop(path, None)
         if fd is None:
             return
+        self.held.clear()
+        self.back_down_ms = None
+        self.last_ms = None
+        self.words.reset()
         try:
             self.sel.unregister(fd)
         except (KeyError, ValueError):

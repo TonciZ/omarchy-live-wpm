@@ -542,6 +542,20 @@ class ReaderBehaviour(unittest.TestCase):
         self.assertEqual(done.exception.code, 0)
         self.assertTrue(os.path.exists(self.mod.day_path(self.r.day)))
 
+    def test_unplugged_keyboard_does_not_leave_a_modifier_held(self):
+        now = int(time.time() * 1000) - 9000
+        rfd, wfd = os.pipe()
+        os.set_blocking(rfd, False)
+        self.r.devices["A"] = rfd
+        self.r.sel.register(rfd, self.mod.selectors.EVENT_READ, ("dev", "A"))
+        os.write(wfd, self.mod.EVENT.pack(now // 1000, now % 1000 * 1000, self.mod.EV_KEY, 29, 1))
+        self.r.read_device("A", rfd)
+        self.r.close_device("A")
+        os.close(wfd)
+        rows, _ = self.type_keys(now + 1000, [30] * 50)
+        self.feed(rows)
+        self.assertEqual(len(self.r.today), 50)
+
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
             self.mod.save_day(day, self.mod.array.array("i", stream(101, gap)))
