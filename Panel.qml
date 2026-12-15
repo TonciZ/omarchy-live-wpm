@@ -301,7 +301,7 @@ Panel {
                 textFormat: Text.PlainText
                 id: valueText
                 anchors.right: parent.right
-                text: root.fmt(settingRow.modelData.key, settingRow.snap(slider.liveValue))
+                text: root.st === null ? "–" : root.fmt(settingRow.modelData.key, settingRow.snap(slider.liveValue))
                   + (settingRow.current === settingRow.range[2] ? "" : "  ·  def " + root.fmt(settingRow.modelData.key, settingRow.range[2]))
                 color: root.fg
                 font.family: root.fontFamily
