@@ -5,6 +5,8 @@ import io
 import os
 import sys
 import tempfile
+import time
+import types
 import unittest
 
 SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
@@ -491,6 +493,42 @@ class ReaderBehaviour(unittest.TestCase):
             self.r.command({"cmd": "report"})
         self.assertNotIn('"type": "report"', out.getvalue())
         self.assertIn("report: ", err.getvalue())
+
+    def run_loop(self, seconds, each_tick=None):
+        clock = {"t": 1000.0}
+        self.mod.time = types.SimpleNamespace(monotonic=lambda: clock["t"], time=time.time)
+        self.r.rescan = self.r.connect_hypr = lambda: None
+        flushes, real_flush = [], self.r.flush
+
+        def flush():
+            if self.r.dirty:
+                flushes.append(clock["t"] - 1000)
+            real_flush()
+
+        def select(timeout=None):
+            clock["t"] += 1
+            if clock["t"] - 1000 > seconds:
+                raise StopIteration
+            if each_tick:
+                each_tick()
+            return []
+
+        self.r.flush, self.r.sel.select = flush, select
+        self.r.last_flush = 990.0
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(StopIteration):
+            self.r.run()
+        return flushes
+
+    def test_typing_is_saved_soon_after_it_stops(self):
+        now = int(time.time() * 1000)
+        flushes = self.run_loop(8, lambda: self.r.record(now, 1) if not len(self.r.today) else None)
+        self.assertEqual(flushes, [6.0])
+        self.assertTrue(os.path.exists(self.mod.day_path(self.r.day)))
+
+    def test_steady_typing_does_not_save_every_second(self):
+        now = int(time.time() * 1000)
+        flushes = self.run_loop(30, lambda: self.r.record(now + 1000 * len(self.r.today), 1))
+        self.assertLessEqual(len(flushes), 3)
 
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):

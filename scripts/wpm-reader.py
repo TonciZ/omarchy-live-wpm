@@ -72,6 +72,8 @@ SETTINGS_PATH = CONFIG_DIR + "/settings.json"
 REPORT_PATH = DATA_DIR + "/report.html"
 TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "report", "template.html")
 FLUSH_EVERY_S = 60
+IDLE_FLUSH_S = 5.0
+MIN_FLUSH_GAP_S = 10.0
 REPEAT_DEFAULT = (600, 25)
 
 
@@ -251,6 +253,7 @@ class Reader:
         self.last_ms: int | None = None
         self.dirty = False
         self.last_flush = time.monotonic()
+        self.last_key_mono = 0.0
         self.today_summary = None
         self.session_summary = None
         self.summary_dirty = True
@@ -364,6 +367,7 @@ class Reader:
         self.session.append(value)
         self.last_ms = ms
         self.dirty = True
+        self.last_key_mono = time.monotonic()
         self.summary_dirty = True
 
     def set_paused(self, paused: bool) -> None:
@@ -699,7 +703,9 @@ class Reader:
             today = local_day(int(time.time() * 1000))
             if today != self.day:
                 self.roll_day(today)
-            if now - self.last_flush >= FLUSH_EVERY_S:
+            if now - self.last_flush >= FLUSH_EVERY_S or (
+                    self.dirty and now - self.last_key_mono >= IDLE_FLUSH_S
+                    and now - self.last_flush >= MIN_FLUSH_GAP_S):
                 self.flush()
             if now - last_emit >= 1.0:
                 self.emit()
