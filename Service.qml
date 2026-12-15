@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Commons
 
 Item {
   id: root
@@ -43,11 +44,12 @@ Item {
         try {
           var msg = JSON.parse(line)
           if (msg.type === "stats") {
+            staleTimer.restart()
             root.stats = msg
             root.status = String(msg.status || "error")
+            root.detail = ""
           } else if (msg.type === "report" && msg.path) {
-            opener.command = ["xdg-open", String(msg.path)]
-            opener.running = true
+            Util.execArgv(["xdg-open", String(msg.path)])
           }
         } catch (e) {}
       }
@@ -58,7 +60,9 @@ Item {
         if (d !== "") root.detail = d.slice(0, 256)
       }
     }
+    onRunningChanged: if (running) staleTimer.restart()
     onExited: function(exitCode) {
+      root.stats = null
       root.status = "error"
       restartTimer.interval = Math.min(30000, 1000 * Math.pow(2, root.restartAttempts))
       root.restartAttempts += 1
@@ -66,7 +70,15 @@ Item {
     }
   }
 
-  Process { id: opener }
+  Timer {
+    id: staleTimer
+    interval: 25000
+    repeat: false
+    onTriggered: {
+      root.stats = null
+      root.status = "error"
+    }
+  }
 
   Timer {
     id: restartTimer

@@ -73,6 +73,7 @@ Panel {
     horizontalMargin: 6
     dimmed: root.liveWpm === null && !root.paused
     tooltipText: "Typing speed: " + root.stateText
+      + (root.st === null && root.svc && root.svc.detail ? " · " + root.svc.detail : "")
     onPressed: function() { root.toggle() }
 
     Rectangle {
@@ -128,6 +129,16 @@ Panel {
             font.letterSpacing: 1.2
             elide: Text.ElideRight
             width: parent.width
+          }
+          Text {
+            visible: root.st === null && root.svc && root.svc.status === "error" && root.svc.detail !== ""
+            text: root.svc ? root.svc.detail : ""
+            color: root.dim
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+            elide: Text.ElideRight
+            width: parent.width
+            textFormat: Text.PlainText
           }
         }
 

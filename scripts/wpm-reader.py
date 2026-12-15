@@ -293,7 +293,7 @@ class Reader:
             self.write_report()
         self.last_flush = time.monotonic()
 
-    def write_report(self) -> None:
+    def write_report(self) -> bool:
         """Rebuild report.html: the template with every day's totals inside."""
         try:
             with open(TEMPLATE_PATH, encoding="utf-8") as f:
@@ -312,8 +312,10 @@ class Reader:
             _, tail = rest.split("/*END*/", 1)
             atomic_write(REPORT_PATH, (head + blob + tail).encode())
             self.report_dirty = False
+            return True
         except (OSError, ValueError) as error:
             print(f"report: {error}", file=sys.stderr, flush=True)
+            return False
 
     def roll_day(self, new_day: str) -> None:
         self.flush()
@@ -604,8 +606,8 @@ class Reader:
             self.set_paused(not self.paused)
         elif cmd == "report":
             self.flush()
-            self.write_report()
-            print(json.dumps({"type": "report", "path": REPORT_PATH}), flush=True)
+            if self.write_report():
+                print(json.dumps({"type": "report", "path": REPORT_PATH}), flush=True)
         self.emit()
 
     def stats(self) -> dict:
@@ -719,7 +721,8 @@ def main() -> int:
     lock_down()
 
     if args.report:
-        Reader(print_mode=True).write_report()
+        if not Reader(print_mode=True).write_report():
+            return 1
         print(REPORT_PATH)
         return 0
 

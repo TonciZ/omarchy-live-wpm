@@ -1,5 +1,7 @@
+import contextlib
 import datetime as dt
 import importlib.util
+import io
 import os
 import sys
 import tempfile
@@ -481,6 +483,14 @@ class ReaderBehaviour(unittest.TestCase):
         self.r.command({"cmd": "defaults"})
         self.assertEqual(self.r.settings, core.default_settings())
         self.assertEqual(self.r.day_cache[day]["bursts"], 1)
+
+    def test_report_command_is_silent_when_the_page_cannot_be_written(self):
+        self.mod.TEMPLATE_PATH = self.tmp.name + "/missing.html"
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.r.command({"cmd": "report"})
+        self.assertNotIn('"type": "report"', out.getvalue())
+        self.assertIn("report: ", err.getvalue())
 
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
