@@ -82,3 +82,8 @@ A closed keyboard's key-ups will never come: forget what it held, as on SYN_DROP
 Only the shell feeds stdin: EOF means it is gone, and a second
 reader started by a new shell would overwrite this one's day file.
 ```
+
+```text
+Service.qml registers a Quickshell IpcHandler, not the shell's ShellIpc: ShellIpc
+does not exist in Omarchy 4.0.2, and a missing type would stop the plugin from loading.
+```
