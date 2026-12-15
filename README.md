@@ -27,7 +27,7 @@ the stock themes.
 
 ## Install
 
-Requires Omarchy 4 (tested on 4.5.0). It uses Python 3 from the system, with
+Requires Omarchy 4 (tested on 4.0.2 and 4.6.1). It uses Python 3 from the system, with
 the standard library only, and Hyprland's `hyprctl`.
 
 ```bash
