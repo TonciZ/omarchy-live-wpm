@@ -22,14 +22,19 @@ Panel {
   readonly property bool typing: !root.idle && !root.paused && !root.ignored
   property color green: "#2d9a48"
   FileView {
+    id: themeFile
     path: Commons.Color.currentThemePath + "/colors.toml"
-    watchChanges: true
     printErrors: false
-    onFileChanged: reload()
     onLoaded: {
       var match = text().match(/^\s*(?:green|color2)\s*=\s*["']?(#[0-9A-Fa-f]{6})/m)
-      if (match) root.green = match[1]
+      root.green = match ? match[1] : "#2d9a48"
     }
+  }
+  FileView {
+    path: Commons.Color.stateHome + "/omarchy/current/theme.generation"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: { reload(); themeFile.reload() }
   }
   readonly property color dim: Qt.darker(fg, 1.4)
   readonly property string fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
