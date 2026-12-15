@@ -18,6 +18,15 @@ The shell has no green; read the theme's own from colors.toml.
 Leading spaces reserve room for the activity dot, so the number never shifts.
 ```
 
+```text
+A theme switch replaces the theme folder, which ends a watch on colors.toml,
+but rewrites theme.generation in place.
+```
+
+```text
+The app id keeps its own case; a title match names no app (the title is never sent).
+```
+
 ### `Service.qml`
 
 ```text
@@ -26,10 +35,19 @@ exposes its once-a-second stats to the bar widget. All math and history
 live in the reader; this file only relays commands to its stdin.
 ```
 
+```text
+The reader repeats its line at least every 10 s; 25 s of silence means it hung.
+Only the display gives up: the reader is left running.
+```
+
 ### `report/template.html`
 
 ```text
 The period lives in the URL hash so the 60 s refresh keeps it.
+```
+
+```text
+Days, weeks and months: show every one in range, so idle periods read as gaps.
 ```
 
 ### `scripts/wpm-reader.py`
@@ -37,4 +55,30 @@ The period lives in the URL hash so the 60 s refresh keeps it.
 ```text
 Idle output repeats itself: print only on change, plus a heartbeat
 every 10 s so a consumer can tell the reader is alive.
+```
+
+```text
+The shell SIGKILLs the reader on restart, so also save soon after typing stops.
+```
+
+```text
+write_report() returns False when the page could not be written (the reason goes to stderr).
+```
+
+```text
+A half-edited settings.json must not turn into defaults: the next
+slider move would save those over the owner's values.
+```
+
+```text
+ignored_by says which field matched, never the title itself.
+```
+
+```text
+A closed keyboard's key-ups will never come: forget what it held, as on SYN_DROPPED.
+```
+
+```text
+Only the shell feeds stdin: EOF means it is gone, and a second
+reader started by a new shell would overwrite this one's day file.
 ```
