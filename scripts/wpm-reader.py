@@ -351,7 +351,19 @@ class Reader:
         m = settings_mtime()
         if m != self.settings_mtime:
             self.settings_mtime = m
-            self.apply_settings(load_settings(), persist=False)
+            if os.path.exists(SETTINGS_PATH):
+                try:
+                    with open(SETTINGS_PATH, encoding="utf-8") as f:
+                        raw = json.load(f)
+                except (OSError, ValueError):
+                    raw = None
+                if not isinstance(raw, dict):
+                    print("settings: could not read settings.json, keeping current values",
+                          file=sys.stderr, flush=True)
+                    return
+                self.apply_settings(core.clamp_settings(raw), persist=False)
+            else:
+                self.apply_settings(load_settings(), persist=False)
 
     def record(self, ms: int, delta: int) -> None:
         if self.paused or self.ignored:

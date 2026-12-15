@@ -556,6 +556,22 @@ class ReaderBehaviour(unittest.TestCase):
         self.feed(rows)
         self.assertEqual(len(self.r.today), 50)
 
+    def test_unreadable_settings_file_keeps_current_values(self):
+        custom = {**core.default_settings(), "pause_cutoff_ms": 1500, "ignore_apps": ["steam"]}
+        self.mod.save_settings(custom)
+        self.r = self.mod.Reader(print_mode=True)
+        with open(self.mod.SETTINGS_PATH, "w") as f:
+            f.write('{"pause')
+        os.utime(self.mod.SETTINGS_PATH, (1, 1))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.r.check_settings_file()
+        self.assertEqual(self.r.settings, core.clamp_settings(custom))
+        self.assertEqual(err.getvalue().count("\n"), 1)
+        self.r.command({"cmd": "settings", "live_window_s": 40})
+        self.assertEqual(self.mod.load_settings()["pause_cutoff_ms"], 1500)
+        self.assertEqual(self.mod.load_settings()["ignore_apps"], ["steam"])
+
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
             self.mod.save_day(day, self.mod.array.array("i", stream(101, gap)))
