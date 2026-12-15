@@ -82,7 +82,8 @@ Panel {
     tooltipText: "Typing speed: " + root.stateText + root.stateSuffix
       + (root.st && root.st.today && root.st.today.wpm !== null && root.st.today.wpm !== undefined
         ? "  ·  today " + root.n(root.st.today.wpm) + " wpm, " + root.dur(root.st.today.active_s) : "")
-      + (root.st === null && root.svc && root.svc.detail ? " · " + root.svc.detail : "")
+      + (root.st === null && root.svc && root.svc.detail
+        ? " · " + (root.svc.detail.length > 80 ? root.svc.detail.slice(0, 80) + "…" : root.svc.detail) : "")
     onPressed: function() { root.toggle() }
 
     Rectangle {
