@@ -572,6 +572,17 @@ class ReaderBehaviour(unittest.TestCase):
         self.assertEqual(self.mod.load_settings()["pause_cutoff_ms"], 1500)
         self.assertEqual(self.mod.load_settings()["ignore_apps"], ["steam"])
 
+    def test_cli_defaults_keeps_the_ignore_list(self):
+        umask = os.umask(0o022)
+        try:
+            for argv in (["--set", "ignore_apps=steam,discord"], ["--defaults"]):
+                with unittest.mock.patch.object(sys, "argv", ["wpm-reader.py"] + argv), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.mod.main()
+        finally:
+            os.umask(umask)
+        self.assertEqual(self.mod.load_settings()["ignore_apps"], ["steam", "discord"])
+
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
             self.mod.save_day(day, self.mod.array.array("i", stream(101, gap)))

@@ -735,7 +735,8 @@ def main() -> int:
                     help="human-readable line per second instead of JSON")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="change a setting in settings.json and exit")
-    ap.add_argument("--defaults", action="store_true", help="reset settings to defaults and exit")
+    ap.add_argument("--defaults", action="store_true",
+                    help="reset the sliders to defaults (keeps the ignore list) and exit")
     ap.add_argument("--report", action="store_true",
                     help="rebuild report.html from saved data, print its path and exit")
     args = ap.parse_args()
@@ -750,7 +751,11 @@ def main() -> int:
         return 0
 
     if args.defaults or args.set:
-        s = core.default_settings() if args.defaults else load_settings()
+        if args.defaults:
+            s = core.default_settings()
+            s["ignore_apps"] = list(load_settings()["ignore_apps"])
+        else:
+            s = load_settings()
         for item in args.set:
             key, _, value = item.partition("=")
             s[key.strip()] = [v.strip() for v in value.split(",") if v.strip()] \
