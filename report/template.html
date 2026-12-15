@@ -12,7 +12,7 @@
     --surface-2: #f3f2ef;
     --text-primary: #0b0b0b;
     --text-secondary: #52514e;
-    --text-muted: #7b7a75;
+    --text-muted: #6b6a65;
     --grid: #e4e3df;
     --series-1: #2a78d6;
     --series-2: #eb6834;
@@ -268,10 +268,11 @@ function render(view) {
 
 const s = DATA.settings;
 document.getElementById("sub").textContent =
-  `Updated ${DATA.generated} · refreshes every minute · pauses over ${(s.pause_cutoff_ms / 1000).toFixed(2)} s removed, bursts under ${s.min_burst_keys} keys dropped`;
+  `Data as of ${DATA.generated} · page reloads every minute · pauses over ${(s.pause_cutoff_ms / 1000).toFixed(2)} s removed, bursts under ${s.min_burst_keys} keys dropped`;
 document.getElementById("note").textContent =
   `Net WPM: Backspace takes a letter back, Ctrl+Backspace a word, a held Backspace all it removed. Held letter keys count once, key mashing is dropped. WPM needs 10 s of typing to show. Peak = best ${s.peak_window_s} s of typing (at least ${s.peak_min_chars} chars). ` +
-  `End trim: a ${(s.end_hesitation_ms / 1000).toFixed(2)} s hesitation in the last ${s.end_trim_keys} keys of a burst is dropped. History is recalculated when settings change.`;
+  (s.end_trim_keys === 0 ? "End trim is off. " : `End trim: a ${(s.end_hesitation_ms / 1000).toFixed(2)} s hesitation in the last ${s.end_trim_keys === 1 ? "key" : s.end_trim_keys + " keys"} of a burst is dropped. `) +
+  "History is recalculated when settings change.";
 tiles();
 const start = (location.hash || "#day").slice(1);
 render(NAMES[start] ? start : "day");
