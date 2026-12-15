@@ -338,6 +338,8 @@ Panel {
             fontFamily: root.fontFamily
             bordered: true
             active: root.paused
+            enabled: root.st !== null || (!!root.svc && root.svc.status !== "error")
+            opacity: enabled ? 1 : 0.4
             onClicked: if (root.svc) root.svc.togglePause()
           }
           Button {
@@ -347,6 +349,8 @@ Panel {
             foreground: root.fg
             fontFamily: root.fontFamily
             bordered: true
+            enabled: root.st !== null || (!!root.svc && root.svc.status !== "error")
+            opacity: enabled ? 1 : 0.4
             onClicked: if (root.svc) root.svc.resetSession()
           }
           Button {
@@ -356,6 +360,8 @@ Panel {
             foreground: root.fg
             fontFamily: root.fontFamily
             bordered: true
+            enabled: root.st !== null || (!!root.svc && root.svc.status !== "error")
+            opacity: enabled ? 1 : 0.4
             onClicked: if (root.svc) root.svc.resetDefaults()
           }
         }
