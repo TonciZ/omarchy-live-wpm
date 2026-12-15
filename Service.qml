@@ -93,7 +93,7 @@ Item {
     onTriggered: root.restartAttempts = 0
   }
 
-  ShellIpc {
+  IpcHandler {
     target: "io.github.tonciz.live-wpm"
     function togglePause(): void { root.togglePause() }
     function resetSession(): void { root.resetSession() }
