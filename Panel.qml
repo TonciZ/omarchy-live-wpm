@@ -103,6 +103,77 @@ Panel {
     }
   }
 
+  property string cursorKey: ""
+  property string armed: ""
+  property bool pressHeld: false
+  property var sliderRows: ({})
+  readonly property var cursorKeys: {
+    var k = ["s0", "s1", "s2", "pause", "reset", "defaults", "history"]
+    var apps = root.cfg ? root.cfg.ignore_apps : []
+    for (var i = 0; i < apps.length; i++) k.push("ig:" + apps[i])
+    k.push("ignore")
+    return k
+  }
+  readonly property string cur: cursorKeys.indexOf(cursorKey) >= 0 ? cursorKey : ""
+  onOpenedChanged: {
+    flushSliders()
+    cursorKey = ""
+    armed = ""
+    pressHeld = false
+  }
+
+  function flushSliders() {
+    for (var k in sliderRows) if (sliderRows[k]) sliderRows[k].flush()
+  }
+  function isSlider(k) { return /^s[0-9]$/.test(k) }
+  function needsTwo(k) { return k === "reset" || k === "defaults" || k.indexOf("ig:") === 0 }
+  function stopEnabled(k) {
+    if (isSlider(k)) return root.st !== null
+    if (k === "pause") return pauseButton.enabled
+    if (k === "reset") return resetButton.enabled
+    if (k === "defaults") return defaultsButton.enabled
+    if (k === "history") return historyButton.enabled
+    if (k === "ignore") return ignoreButton.enabled
+    return k.indexOf("ig:") === 0 && !!root.svc
+  }
+  function setCursor(k) {
+    if (k === cursorKey) return
+    if (isSlider(cursorKey) && sliderRows[cursorKey]) sliderRows[cursorKey].flush()
+    armed = ""
+    cursorKey = k
+  }
+  function moveCursor(d) {
+    var keys = cursorKeys, n = keys.length
+    var i = keys.indexOf(cursorKey)
+    if (i < 0) i = d > 0 ? -1 : n
+    for (var step = 0; step < n; step++) {
+      i = ((i + d) % n + n) % n
+      if (stopEnabled(keys[i])) { setCursor(keys[i]); return }
+    }
+  }
+  function press(k) {
+    if (k === "" || !stopEnabled(k)) return
+    if (needsTwo(k) && armed !== k) { armed = k; return }
+    armed = ""
+    if (isSlider(k)) { if (sliderRows[k]) sliderRows[k].flush(); return }
+    if (!root.svc) return
+    if (k === "pause") root.svc.togglePause()
+    else if (k === "reset") root.svc.resetSession()
+    else if (k === "defaults") root.svc.resetDefaults()
+    else if (k === "history") { root.svc.openReport(); root.close() }
+    else if (k === "ignore") root.svc.ignoreCurrent()
+    else if (k.indexOf("ig:") === 0) { root.svc.ignoreRemove(k.slice(3)); cursorKey = "" }
+  }
+
+  component CursorRing: Rectangle {
+    anchors.fill: parent
+    z: 10
+    color: "transparent"
+    border.width: 2
+    border.color: root.fg
+    radius: Style.cornerRadius
+  }
+
   KeyboardPanel {
     id: panel
     anchorItem: button
@@ -117,6 +188,20 @@ Panel {
       id: keyCatcher
       anchors.fill: parent
       onCloseRequested: root.close()
+      onTabRequested: function(d) { root.moveCursor(d) }
+      onMoveRequested: function(dx, dy) {
+        if (dy !== 0) root.moveCursor(dy)
+        else if (root.isSlider(root.cur) && root.sliderRows[root.cur]) root.sliderRows[root.cur].nudge(dx)
+      }
+      onActivateRequested: {
+        if (root.pressHeld) return
+        root.pressHeld = true
+        root.press(root.cur)
+      }
+      Keys.onReleased: function(event) {
+        if (!event.isAutoRepeat && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space))
+          root.pressHeld = false
+      }
 
       Column {
         id: column
@@ -270,65 +355,112 @@ Panel {
             { key: "end_trim_keys", label: "End trim", hint: "hesitation before the last keys", step: 1 },
             { key: "live_window_s", label: "Live window", hint: "recent typing in the live number", step: 5 }
           ]
-          Column {
+          Item {
             id: settingRow
             required property var modelData
+            required property int index
+            readonly property string stopKey: "s" + index
             readonly property var range: root.ranges ? root.ranges[modelData.key] : [0, 1, 0]
             readonly property real current: root.cfg ? root.cfg[modelData.key] : range[2]
             function snap(v) {
               var s = modelData.step
               return Math.max(range[0], Math.min(range[1], Math.round(v / s) * s))
             }
-            width: column.width
-            spacing: Style.space(2)
-            Item {
-              width: parent.width
-              implicitHeight: labelText.implicitHeight
-              Text {
-                textFormat: Text.PlainText
-                id: labelText
-                text: settingRow.modelData.label + "  "
-                color: root.fg
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
-              }
-              Text {
-                textFormat: Text.PlainText
-                anchors.left: labelText.right
-                anchors.right: valueText.left
-                anchors.rightMargin: Style.space(6)
-                anchors.baseline: labelText.baseline
-                elide: Text.ElideRight
-                text: settingRow.modelData.hint
-                color: root.dim
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.caption
-              }
-              Text {
-                textFormat: Text.PlainText
-                id: valueText
-                anchors.right: parent.right
-                text: root.st === null ? "–" : root.fmt(settingRow.modelData.key, settingRow.snap(slider.liveValue))
-                  + (settingRow.current === settingRow.range[2] ? "" : "  ·  def " + root.fmt(settingRow.modelData.key, settingRow.range[2]))
-                color: root.fg
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
-                font.bold: true
-              }
+            property var pending: null
+            function save() {
+              if (pending === null) return
+              var v = pending
+              pending = null
+              if (v !== current && root.svc) root.svc.setSetting(modelData.key, v)
             }
-            PanelSlider {
-              id: slider
+            function nudge(dx) {
+              if (root.st === null) return
+              root.armed = ""
+              pending = snap((pending === null ? slider.liveValue : pending) + dx * modelData.step)
+              slider.liveValue = pending
+              saveTimer.restart()
+            }
+            onCurrentChanged: if (pending !== null) Qt.callLater(function() { if (pending !== null) slider.liveValue = pending })
+            function flush() {
+              if (!saveTimer.running) return
+              saveTimer.stop()
+              save()
+            }
+            Component.onCompleted: root.sliderRows[stopKey] = settingRow
+            Component.onDestruction: if (root.sliderRows[stopKey] === settingRow) delete root.sliderRows[stopKey]
+            width: column.width
+            implicitHeight: rowColumn.implicitHeight
+            Timer {
+              id: saveTimer
+              interval: 700
+              onTriggered: settingRow.save()
+            }
+            CursorSurface {
+              anchors.fill: parent
+              anchors.margins: -Style.space(5)
+              hasCursor: root.cur === settingRow.stopKey
+              foreground: root.fg
+            }
+            CursorRing {
+              anchors.margins: -Style.space(5)
+              visible: root.cur === settingRow.stopKey
+            }
+            Column {
+              id: rowColumn
               width: parent.width
-              bar: root.bar
-              minimum: settingRow.range[0]
-              maximum: settingRow.range[1]
-              step: settingRow.modelData.step
-              integer: true
-              value: settingRow.current
-              enabled: root.st !== null
-              onReleased: function(v) {
-                var snapped = settingRow.snap(v)
-                if (snapped !== settingRow.current && root.svc) root.svc.setSetting(settingRow.modelData.key, snapped)
+              spacing: Style.space(2)
+              Item {
+                width: parent.width
+                implicitHeight: labelText.implicitHeight
+                Text {
+                  textFormat: Text.PlainText
+                  id: labelText
+                  text: settingRow.modelData.label + "  "
+                  color: root.fg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                }
+                Text {
+                  textFormat: Text.PlainText
+                  anchors.left: labelText.right
+                  anchors.right: valueText.left
+                  anchors.rightMargin: Style.space(6)
+                  anchors.baseline: labelText.baseline
+                  elide: Text.ElideRight
+                  text: settingRow.modelData.hint
+                  color: root.dim
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+                Text {
+                  textFormat: Text.PlainText
+                  id: valueText
+                  anchors.right: parent.right
+                  text: root.st === null ? "–" : root.fmt(settingRow.modelData.key, settingRow.snap(slider.liveValue))
+                    + (settingRow.current === settingRow.range[2] ? "" : "  ·  def " + root.fmt(settingRow.modelData.key, settingRow.range[2]))
+                  color: root.fg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                  font.bold: true
+                }
+              }
+              PanelSlider {
+                id: slider
+                width: parent.width
+                bar: root.bar
+                minimum: settingRow.range[0]
+                maximum: settingRow.range[1]
+                step: settingRow.modelData.step
+                integer: true
+                value: settingRow.current
+                enabled: root.st !== null
+                onReleased: function(v) {
+                  root.armed = ""
+                  saveTimer.stop()
+                  settingRow.pending = null
+                  var snapped = settingRow.snap(v)
+                  if (snapped !== settingRow.current && root.svc) root.svc.setSetting(settingRow.modelData.key, snapped)
+                }
               }
             }
           }
@@ -338,6 +470,7 @@ Panel {
           width: parent.width
           spacing: Style.space(6)
           Button {
+            id: pauseButton
             width: (parent.width - 2 * parent.spacing) / 3
             text: root.paused ? "▶ Resume" : "Pause"
             fontSize: Style.font.bodySmall
@@ -347,33 +480,42 @@ Panel {
             active: root.paused
             enabled: root.st !== null || (!!root.svc && root.svc.status !== "error")
             opacity: enabled ? 1 : 0.4
-            onClicked: if (root.svc) root.svc.togglePause()
+            hasCursor: root.cur === "pause"
+            onClicked: root.press("pause")
+            CursorRing { visible: root.cur === "pause" }
           }
           Button {
+            id: resetButton
             width: (parent.width - 2 * parent.spacing) / 3
-            text: "Reset session"
+            text: root.armed === "reset" ? "Press again" : "Reset session"
             fontSize: Style.font.bodySmall
             foreground: root.fg
             fontFamily: root.fontFamily
             bordered: true
             enabled: root.st !== null || (!!root.svc && root.svc.status !== "error")
             opacity: enabled ? 1 : 0.4
-            onClicked: if (root.svc) root.svc.resetSession()
+            hasCursor: root.cur === "reset"
+            onClicked: root.press("reset")
+            CursorRing { visible: root.cur === "reset" }
           }
           Button {
+            id: defaultsButton
             width: (parent.width - 2 * parent.spacing) / 3
-            text: "Reset defaults"
+            text: root.armed === "defaults" ? "Press again" : "Reset defaults"
             fontSize: Style.font.bodySmall
             foreground: root.fg
             fontFamily: root.fontFamily
             bordered: true
             enabled: root.st !== null || (!!root.svc && root.svc.status !== "error")
             opacity: enabled ? 1 : 0.4
-            onClicked: if (root.svc) root.svc.resetDefaults()
+            hasCursor: root.cur === "defaults"
+            onClicked: root.press("defaults")
+            CursorRing { visible: root.cur === "defaults" }
           }
         }
 
         Button {
+          id: historyButton
           width: parent.width
           text: "Open history in browser"
           iconText: "󰄨"
@@ -383,7 +525,9 @@ Panel {
           bordered: true
           enabled: root.st !== null
           opacity: enabled ? 1 : 0.4
-          onClicked: { if (root.svc) root.svc.openReport(); root.close() }
+          hasCursor: root.cur === "history"
+          onClicked: root.press("history")
+          CursorRing { visible: root.cur === "history" }
         }
 
         PanelSeparator { foreground: root.fg }
@@ -396,7 +540,10 @@ Panel {
           Repeater {
             model: root.cfg ? root.cfg.ignore_apps : []
             Item {
+              id: ignoreRow
               required property var modelData
+              readonly property string stopKey: "ig:" + modelData
+              readonly property bool isArmed: root.armed === stopKey
               width: column.width
               implicitHeight: removeButton.height
               Text {
@@ -404,7 +551,7 @@ Panel {
                 anchors.left: parent.left
                 anchors.right: removeButton.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.prettyPattern(modelData)
+                text: ignoreRow.isArmed ? "Press again to stop ignoring" : root.prettyPattern(modelData)
                 elide: Text.ElideRight
                 color: root.fg
                 font.family: root.fontFamily
@@ -416,10 +563,16 @@ Panel {
                 anchors.verticalCenter: parent.verticalCenter
                 iconText: "󰅖"
                 tooltipText: "Stop ignoring"
-                foreground: root.fg
+                foreground: ignoreRow.isArmed && root.bar ? root.bar.urgent : root.fg
                 hoverColor: root.bar ? root.bar.urgent : root.fg
                 fontFamily: root.fontFamily
-                onClicked: if (root.svc) root.svc.ignoreRemove(modelData)
+                hasCursor: root.cur === ignoreRow.stopKey
+                onClicked: root.press(ignoreRow.stopKey)
+              }
+              CursorRing {
+                anchors.leftMargin: -Style.space(5)
+                anchors.rightMargin: -Style.space(5)
+                visible: root.cur === ignoreRow.stopKey
               }
             }
           }
@@ -434,6 +587,7 @@ Panel {
         }
 
         Button {
+          id: ignoreButton
           width: parent.width
           readonly property string app: root.st ? String(root.st.app || "") : ""
           readonly property bool appIgnored: root.ignored && root.st && root.st.ignored_by !== "title"
@@ -444,7 +598,9 @@ Panel {
           bordered: true
           enabled: app !== "" && !appIgnored
           opacity: enabled ? 1 : 0.4
-          onClicked: if (root.svc) root.svc.ignoreCurrent()
+          hasCursor: root.cur === "ignore"
+          onClicked: root.press("ignore")
+          CursorRing { visible: root.cur === "ignore" }
         }
       }
     }

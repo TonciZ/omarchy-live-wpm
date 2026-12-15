@@ -169,6 +169,21 @@ The other rules (minimum burst, end hesitation, peak window, peak minimum) have
 no slider. They can be changed in `settings.json`, or with
 `scripts/wpm-reader.py --set min_burst_keys=5`.
 
+## Keyboard
+
+The popup works without the mouse.
+
+| Key | Does |
+|---|---|
+| Tab, Shift+Tab, Down, Up | Move to the next or previous control. Controls that cannot be used are skipped. |
+| Left, Right | Move the selected slider one step. It is saved after a short pause, on Enter or when you move on. |
+| Enter, Space | Press the selected control. |
+| Esc | Close the popup. |
+
+Reset session, Reset defaults and removing an ignored app need a second
+press, with the mouse too. The button says **Press again** first. Holding
+Enter down counts as one press.
+
 ## Commands
 
 ```bash

@@ -97,3 +97,7 @@ reader started by a new shell would overwrite this one's day file.
 Service.qml registers a Quickshell IpcHandler, not the shell's ShellIpc: ShellIpc
 does not exist in Omarchy 4.0.2, and a missing type would stop the plugin from loading.
 ```
+
+## Keyboard in the popup
+
+The popup keeps its own cursor (`cursorKey`) instead of Qt focus, as the stock panels do, so Tab never leaves the key catcher. The cursor is a name, not an index, because the ignore rows are rebuilt with every stats line, and a name that no longer exists counts as no cursor. Reset session, Reset defaults and removing an ignore entry need a second press: the armed control is one name on the panel root (`armed`), shared by mouse and keyboard, and it is cleared when the cursor moves, another control is pressed or the popup closes, never by a timer and never on pointer leave, because a rebuilt row would disarm itself. Enter only counts again after a key release that is not an auto-repeat (`pressHeld`), so one held key can never arm and confirm. A slider moved with the arrow keys shows the new value at once and saves it 700 ms after the last step, so holding an arrow does not recalculate the history on every step, and a pending value is saved at once on Enter, when the cursor leaves the slider and when the popup closes.
