@@ -45,7 +45,7 @@ omarchy plugin remove io.github.tonciz.live-wpm
 That leaves your history and settings in place. To delete those too:
 
 ```bash
-rm -rf ~/.local/share/omarchy-live-wpm ~/.config/omarchy-live-wpm
+rm -rf ~/.local/share/omarchy-live-wpm ~/.config/omarchy-live-wpm ~/.local/state/omarchy-live-wpm
 ```
 
 ## Keyboard access (read this first)
@@ -94,8 +94,9 @@ Key presses in password fields are counted like any others, as timings. Use
 | One file of timings per day | `~/.local/share/omarchy-live-wpm/days/` |
 | History page | `~/.local/share/omarchy-live-wpm/report.html` |
 | Settings and ignore list | `~/.config/omarchy-live-wpm/settings.json` |
+| Whether you paused it | `~/.local/state/omarchy-live-wpm/paused` |
 
-Both folders and every file in them are owner-only (folders `0700`, files
+All three folders and every file in them are owner-only (folders `0700`, files
 `0600`), whatever your umask, so other users on the same machine cannot read
 your typing timings. Folders left by an older version are tightened the next
 time the reader starts.
@@ -153,8 +154,9 @@ Click the bar label.
   | End trim | off to 3 keys | 1 key |
   | Live window | 10 to 60 s | 30 s |
 
-- **Pause**, **Reset session** and **Reset defaults**. Reset defaults keeps
-  your ignore list.
+- **Pause**, **Reset session** and **Reset defaults**. Pause stays on until
+  you resume it, also after a crash, a shell restart or a reboot. Reset
+  defaults keeps your ignore list.
 - **Open history in browser** builds the history page and opens it.
 - **Ignored apps.** "Ignore current app" adds the focused app. Entries are
   regular expressions matched against the app class or the window title, so a

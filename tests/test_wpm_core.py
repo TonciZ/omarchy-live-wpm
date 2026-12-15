@@ -252,6 +252,7 @@ class ReaderBehaviour(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         os.environ["XDG_DATA_HOME"] = self.tmp.name + "/data"
         os.environ["XDG_CONFIG_HOME"] = self.tmp.name + "/config"
+        os.environ["XDG_STATE_HOME"] = self.tmp.name + "/state"
         spec = importlib.util.spec_from_file_location("wpm_reader", os.path.join(SCRIPTS, "wpm-reader.py"))
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
@@ -572,6 +573,27 @@ class ReaderBehaviour(unittest.TestCase):
         self.r.command({"cmd": "settings", "live_window_s": 40})
         self.assertEqual(self.mod.load_settings()["pause_cutoff_ms"], 1500)
         self.assertEqual(self.mod.load_settings()["ignore_apps"], ["steam"])
+
+    def test_pause_survives_a_restart_until_resumed(self):
+        self.r.set_paused(True)
+        st = os.stat(self.mod.STATE_DIR)
+        self.assertEqual(st.st_mode & 0o777, 0o700)
+        self.assertEqual(os.stat(self.mod.PAUSED_PATH).st_mode & 0o777, 0o600)
+        again = self.mod.Reader(print_mode=True)
+        self.assertTrue(again.paused)
+        again.record(1_000_000, True)
+        self.assertEqual(len(again.session), 0)
+        again.set_paused(False)
+        self.assertFalse(os.path.lexists(self.mod.PAUSED_PATH))
+        self.assertFalse(self.mod.Reader(print_mode=True).paused)
+
+    def test_unreadable_pause_file_still_means_paused(self):
+        self.mod.private_dir(self.mod.STATE_DIR)
+        with open(self.mod.PAUSED_PATH, "wb") as f:
+            f.write(b"\xff{garbage")
+        self.assertTrue(self.mod.Reader(print_mode=True).paused)
+        with unittest.mock.patch.object(self.mod.os, "lstat", side_effect=PermissionError):
+            self.assertTrue(self.mod.load_paused())
 
     def test_cli_defaults_keeps_the_ignore_list(self):
         umask = os.umask(0o022)

@@ -23,6 +23,7 @@ SIGUSR1 toggles pause. SIGTERM/SIGINT flush and exit.
 
 Data:   ~/.local/share/omarchy-live-wpm/days/YYYY-MM-DD.gaps.gz, summary.json
 Config: ~/.config/omarchy-live-wpm/settings.json
+State:  ~/.local/state/omarchy-live-wpm/paused (present while paused; kept until resumed)
 """
 
 from __future__ import annotations
@@ -69,6 +70,8 @@ DAYS_DIR = DATA_DIR + "/days"
 SUMMARY_PATH = DATA_DIR + "/summary.json"
 CONFIG_DIR = os.environ.get("XDG_CONFIG_HOME", HOME + "/.config") + "/omarchy-live-wpm"
 SETTINGS_PATH = CONFIG_DIR + "/settings.json"
+STATE_DIR = os.environ.get("XDG_STATE_HOME", HOME + "/.local/state") + "/omarchy-live-wpm"
+PAUSED_PATH = STATE_DIR + "/paused"
 REPORT_PATH = DATA_DIR + "/report.html"
 TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "report", "template.html")
 FLUSH_EVERY_S = 60
@@ -101,9 +104,9 @@ def private_dir(path: str) -> None:
 
 
 def lock_down() -> None:
-    """Make the data and config folders and everything already in them
+    """Make the data, config and state folders and everything already in them
     owner-only, for installs that wrote them with the default umask."""
-    for base in (DATA_DIR, CONFIG_DIR):
+    for base in (DATA_DIR, CONFIG_DIR, STATE_DIR):
         if not os.path.isdir(base):
             continue
         for root, dirs, files in os.walk(base):
@@ -220,6 +223,16 @@ def is_keyboard(fd: int) -> bool:
         return False
 
 
+def load_paused() -> bool:
+    try:
+        os.lstat(PAUSED_PATH)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
 class Reader:
     def __init__(self, print_mode: bool) -> None:
         self.print_mode = print_mode
@@ -237,7 +250,7 @@ class Reader:
         self.settings = load_settings()
         self.settings_mtime = settings_mtime()
         self.ignore_re = compile_ignore(self.settings["ignore_apps"])
-        self.paused = False
+        self.paused = load_paused()
         self.app = ""
         self.title = ""
         self.address = ""
@@ -386,6 +399,15 @@ class Reader:
 
     def set_paused(self, paused: bool) -> None:
         self.paused = paused
+        try:
+            if paused:
+                atomic_write(PAUSED_PATH, b"1\n")
+            else:
+                os.unlink(PAUSED_PATH)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            print(f"wpm-reader: could not save the pause state: {e}", file=sys.stderr, flush=True)
         self.last_ms = None
         self.back_down_ms = None
         self.words.reset()
