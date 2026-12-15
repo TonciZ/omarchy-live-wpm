@@ -50,6 +50,16 @@ The period lives in the URL hash so the 60 s refresh keeps it.
 Days, weeks and months: show every one in range, so idle periods read as gaps.
 ```
 
+The WPM and peak charts are lines on an axis that fits the values, not bars from zero. Daily speed
+moves by a few WPM, which looks like a row of equal bars from zero, so the zoomed axis shows the
+change and the page says that it does not start at zero. The 7-day average is the sum of characters
+over the sum of typing time for the day and the six calendar days before it, never an average of
+daily averages, and days without typing add nothing. `NOTES` lists days where the counting rule
+changed: each gets a dashed mark in the daily and weekly view, and the 7-day average starts again
+there so it never mixes two rules. The list is empty here, because this copy has no such day. Peak
+gets its own chart because its range and the speed range cannot share one zoomed axis. Tooltips are
+kept inside the chart, so the first and last column stay readable.
+
 ### `scripts/wpm-reader.py`
 
 ```text

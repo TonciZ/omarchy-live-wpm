@@ -7,8 +7,9 @@ Your real typing speed in the Omarchy bar, measured while you work in any app.
 - **Live WPM in the bar.** The speed of your last 30 seconds of typing, with a
   green dot while you type.
 - **Session and history.** Session speed and peak, plus today, this week, this
-  month, this year and all time. A history page in the browser shows it as a
-  chart.
+  month, this year and all time. A history page in the browser shows it as
+  charts: your daily speed with a 7-day average line, your peak, and your
+  typing time.
 - **Timings only.** The plugin stores when a key was pressed, never which key.
 - **Honest numbers.** Thinking pauses are not typing, corrections take letters
   back, key mashing and games are left out.

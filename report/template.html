@@ -71,6 +71,7 @@
   .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin: -4px 0 8px; }
   .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; background: var(--swatch); }
   .legend .dot::before { border-radius: 50%; }
+  .legend .line::before { height: 3px; border-radius: 0; vertical-align: 3px; }
   .chart { position: relative; }
   svg { display: block; width: 100%; height: auto; overflow: visible; }
   svg text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -104,11 +105,16 @@
 
   <section>
     <h2 id="wpm-title">WPM</h2>
-    <div class="legend">
-      <span style="--swatch: var(--series-1)">WPM (net)</span>
-      <span class="dot" style="--swatch: var(--series-2)">Peak</span>
+    <div class="legend" id="wpm-legend">
+      <span class="dot" style="--swatch: var(--series-1)">Day</span>
+      <span class="line" style="--swatch: var(--text-primary)">Last 7 days</span>
     </div>
     <div class="chart" id="wpm-chart"></div>
+  </section>
+
+  <section>
+    <h2 id="peak-title">Peak</h2>
+    <div class="chart" id="peak-chart"></div>
   </section>
 
   <section>
@@ -129,6 +135,7 @@ const DATA = /*DATA*/{"generated":"","today":"","settings":{},"days":[]}/*END*/;
 const MIN_MS = DATA.min_ms;
 const LIMITS = { day: 60, week: 52, month: 120, year: 50 };
 const NAMES = { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" };
+const NOTES = [];
 
 const pad = n => String(n).padStart(2, "0");
 const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -224,9 +231,7 @@ function chart(container, rows, view, opts) {
     hit.addEventListener("mouseenter", () => {
       tip.innerHTML = `<b>${label(view, r.key, false)}</b><br>${opts.tip(r)}`;
       const box = svg.getBoundingClientRect(), sx = box.width / W;
-      tip.style.left = `${(x + bw / 2) * sx}px`;
-      tip.style.top = `${y(Math.max(v || 0, m || 0)) * sx}px`;
-      tip.style.display = "block";
+      placeTip(tip, svg, x + bw / 2, y(Math.max(v || 0, m || 0)), sx);
     });
     hit.addEventListener("mouseleave", () => { tip.style.display = "none"; });
   });
@@ -235,6 +240,90 @@ function chart(container, rows, view, opts) {
     const x = L + lastIdx * slot + gap / 2 + bw / 2;
     const mk = opts.marker ? opts.marker(rows[lastIdx]) : null;
     el("text", { x, y: y(Math.max(values[lastIdx], mk || 0)) - (mk != null ? 11 : 6), "text-anchor": "middle", style: "fill: var(--text-primary); font-weight: 600" }, svg).textContent = opts.direct(values[lastIdx]);
+  }
+}
+
+function rolling(rows) {
+  const by = new Map(DATA.days.map(d => [d.d, d]));
+  return rows.map(r => {
+    const from = NOTES.map(n => n.d).filter(d => d <= r.key).sort().pop() || "";
+    let chars = 0, ms = 0;
+    for (let i = 0; i < 7; i++) {
+      const dt = parse(r.key); dt.setDate(dt.getDate() - i);
+      const k = iso(dt);
+      if (k < from) break;
+      const d = by.get(k);
+      if (d) { chars += d.chars; ms += d.ms; }
+    }
+    return ms >= MIN_MS ? chars * 12000 / ms : null;
+  });
+}
+function axis(seen) {
+  const lo0 = Math.min(...seen) - 2, hi0 = Math.max(...seen) + 2;
+  for (const step of [5, 10, 20, 25, 50, 100]) {
+    const lo = Math.max(0, Math.floor(lo0 / step) * step), hi = Math.ceil(hi0 / step) * step;
+    if ((hi - lo) / step + 1 <= 8 || step === 100) return { lo, hi, step };
+  }
+}
+function placeTip(tip, svg, x, yy, sx) {
+  tip.style.display = "block";
+  const half = tip.offsetWidth / 2, width = svg.getBoundingClientRect().width;
+  tip.style.left = `${Math.max(half, Math.min(width - half, x * sx))}px`;
+  tip.style.top = `${yy * sx}px`;
+}
+function lineChart(container, rows, view, opts) {
+  container.innerHTML = "";
+  const values = rows.map(opts.value);
+  const avg = opts.average ? rolling(rows) : rows.map(() => null);
+  const seen = [...values, ...avg].filter(v => v != null);
+  if (!seen.length) {
+    container.innerHTML = `<div class="empty">No typing recorded in this range yet.</div>`;
+    return;
+  }
+  const notes = opts.notes && (view === "day" || view === "week") ? NOTES.map(n => ({ ...n, i: rows.findIndex(r => r.key === keyOf[view](n.d)) })).filter(n => n.i >= 0) : [];
+  const W = 1000, H = opts.height || 260, L = 40, R = 8, T = notes.length ? 30 : 12, B = 28;
+  const { lo, hi, step } = axis(seen);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria }, container);
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  for (let v = lo; v <= hi; v += step) {
+    el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+    el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = v;
+  }
+  const slot = (W - L - R) / rows.length, cx = i => L + (i + 0.5) * slot;
+  const cut = i => notes.some(n => n.i === i);
+  const path = (vs, breakAt) => vs.map((v, i) => v == null ? "" :
+    `${i && vs[i - 1] != null && !breakAt(i) ? "L" : "M"}${cx(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  for (const n of notes) {
+    const x = view === "day" ? L + n.i * slot : cx(n.i), flip = x > (L + W - R) / 2;
+    el("line", { x1: x, x2: x, y1: T - 16, y2: H - B, stroke: "var(--text-muted)", "stroke-width": 1, "stroke-dasharray": "4 4" }, svg);
+    el("text", { x: x + (flip ? -6 : 6), y: T - 8, "text-anchor": flip ? "end" : "start" }, svg).textContent = n.text;
+  }
+  const color = opts.color || "var(--series-1)";
+  const thin = !!opts.average;
+  el("path", { d: path(values, () => false), fill: "none", stroke: color, "stroke-width": thin ? 1.25 : 2.5, opacity: thin ? 0.45 : 1, "stroke-linejoin": "round" }, svg);
+  values.forEach((v, i) => { if (v != null) el("circle", { cx: cx(i), cy: y(v), r: 3.5, fill: color }, svg); });
+  if (opts.average) el("path", { d: path(avg, cut), fill: "none", stroke: "var(--text-primary)", "stroke-width": 3, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  const every = Math.ceil(rows.length / 10);
+  rows.forEach((r, i) => {
+    if (i % every === 0 || i === rows.length - 1 && rows.length <= 10)
+      el("text", { x: cx(i), y: H - 8, "text-anchor": "middle" }, svg).textContent = label(view, r.key, true);
+  });
+  const tip = document.createElement("div"); tip.className = "tip"; container.appendChild(tip);
+  rows.forEach((r, i) => {
+    const hit = el("rect", { x: L + i * slot, y: T, width: slot, height: H - T - B, fill: "transparent" }, svg);
+    hit.addEventListener("mouseenter", () => {
+      const v = values[i], a = avg[i];
+      tip.innerHTML = `<b>${label(view, r.key, false)}</b><br>${opts.tip(r)}` + (a != null ? `<br>7-day average ${fmtWpm(a)}` : "");
+      const top = [v, a].filter(t => t != null);
+      placeTip(tip, svg, cx(i), top.length ? y(Math.max(...top)) : T, svg.getBoundingClientRect().width / W);
+    });
+    hit.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  });
+  const lastIdx = values.map((v, i) => v != null ? i : -1).filter(i => i >= 0).pop();
+  if (lastIdx != null) {
+    const v = values[lastIdx], a = avg[lastIdx];
+    const below = a != null && a > v && y(v) + 18 <= H - B - 3;
+    el("text", { x: cx(lastIdx), y: below ? y(v) + 18 : y(v) - 9, "text-anchor": "middle", style: "fill: var(--text-primary); font-weight: 600" }, svg).textContent = Math.round(v);
   }
 }
 
@@ -258,11 +347,17 @@ function render(view) {
   document.querySelectorAll(".controls button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
   const rows = group(view);
   document.getElementById("wpm-title").textContent = `WPM · ${NAMES[view]}`;
+  document.getElementById("peak-title").textContent = `Peak · ${NAMES[view]}`;
   document.getElementById("time-title").textContent = `Typing time · ${NAMES[view]}`;
-  chart(document.getElementById("wpm-chart"), rows, view, {
-    value: r => r.wpm, marker: r => r.peak, tick: v => Math.round(v), aria: `${NAMES[view]} WPM with peaks`,
+  document.getElementById("wpm-legend").style.display = view === "day" ? "" : "none";
+  lineChart(document.getElementById("wpm-chart"), rows, view, {
+    value: r => r.wpm, average: view === "day", notes: true,
+    aria: view === "day" ? "Daily WPM with the 7-day average" : `${NAMES[view]} WPM`,
     tip: r => `WPM ${fmtWpm(r.wpm)} · peak ${fmtWpm(r.peak)}<br>${fmtTime(r.ms)} typing · ${r.chars} chars`,
-    direct: v => Math.round(v),
+  });
+  lineChart(document.getElementById("peak-chart"), rows, view, {
+    value: r => r.peak, color: "var(--series-2)", height: 160, aria: `${NAMES[view]} peak`,
+    tip: r => `Peak ${fmtWpm(r.peak)} · WPM ${fmtWpm(r.wpm)}`,
   });
   chart(document.getElementById("time-chart"), rows, view, {
     value: r => r.ms / 60000, tick: v => v === 0 ? "0" : fmtTime(v * 60000),
@@ -280,7 +375,7 @@ document.getElementById("sub").textContent =
 document.getElementById("note").textContent =
   `Net WPM: Backspace takes a letter back, Ctrl+Backspace a word, a held Backspace all it removed. Held letter keys count once, key mashing is dropped. WPM needs 10 s of typing to show. Peak = best ${s.peak_window_s} s of typing (at least ${s.peak_min_chars} chars). ` +
   (s.end_trim_keys === 0 ? "End trim is off. " : `End trim: a ${(s.end_hesitation_ms / 1000).toFixed(2)} s hesitation in the last ${s.end_trim_keys === 1 ? "key" : s.end_trim_keys + " keys"} of a burst is dropped. `) +
-  "History is recalculated when settings change.";
+  "History is recalculated when settings change. The WPM and peak charts do not start at zero.";
 tiles();
 const start = (location.hash || "#day").slice(1);
 render(NAMES[start] ? start : "day");
