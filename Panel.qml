@@ -258,16 +258,20 @@ Panel {
                 color: root.fg
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.bodySmall
-                Text {
-                  anchors.left: parent.right
-                  anchors.baseline: parent.baseline
-                  text: settingRow.modelData.hint
-                  color: root.dim
-                  font.family: root.fontFamily
-                  font.pixelSize: Style.font.caption
-                }
               }
               Text {
+                anchors.left: labelText.right
+                anchors.right: valueText.left
+                anchors.rightMargin: Style.space(6)
+                anchors.baseline: labelText.baseline
+                elide: Text.ElideRight
+                text: settingRow.modelData.hint
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+              }
+              Text {
+                id: valueText
                 anchors.right: parent.right
                 text: root.fmt(settingRow.modelData.key, settingRow.snap(slider.liveValue))
                   + (settingRow.current === settingRow.range[2] ? "" : "  ·  def " + root.fmt(settingRow.modelData.key, settingRow.range[2]))
