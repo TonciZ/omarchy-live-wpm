@@ -352,6 +352,7 @@ Panel {
           fontFamily: root.fontFamily
           bordered: true
           enabled: root.st !== null
+          opacity: enabled ? 1 : 0.4
           onClicked: { if (root.svc) root.svc.openReport(); root.close() }
         }
 
@@ -412,6 +413,7 @@ Panel {
           fontFamily: root.fontFamily
           bordered: true
           enabled: app !== "" && !appIgnored
+          opacity: enabled ? 1 : 0.4
           onClicked: if (root.svc) root.svc.ignoreCurrent()
         }
       }
