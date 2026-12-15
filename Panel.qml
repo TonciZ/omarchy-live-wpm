@@ -126,7 +126,7 @@ Panel {
           Text {
             textFormat: Text.PlainText
             text: root.stateText.toUpperCase() + root.stateSuffix
-            color: root.dim
+            color: root.st && root.st.status !== "ready" ? (root.bar ? root.bar.urgent : root.fg) : root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
             font.bold: true
@@ -141,6 +141,16 @@ Panel {
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
             elide: Text.ElideRight
+            width: parent.width
+            textFormat: Text.PlainText
+          }
+          Text {
+            visible: root.st !== null && root.st.status === "permission-denied"
+            text: "Add yourself to the input group: sudo gpasswd -a $USER input, then log in again"
+            color: root.dim
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.WordWrap
             width: parent.width
             textFormat: Text.PlainText
           }
