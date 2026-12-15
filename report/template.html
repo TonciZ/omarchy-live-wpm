@@ -159,6 +159,14 @@ function group(view) {
     const first = parse(DATA.days[0].d), last = parse(DATA.today || DATA.days[DATA.days.length - 1].d);
     for (const dt = new Date(first); dt <= last; dt.setDate(dt.getDate() + 1)) if (!map.has(iso(dt))) map.set(iso(dt), []);
   }
+  if (view === "week" && DATA.days.length) {
+    const last = parse(weekStart(DATA.today || DATA.days[DATA.days.length - 1].d));
+    for (const dt = parse(weekStart(DATA.days[0].d)); dt <= last; dt.setDate(dt.getDate() + 7)) if (!map.has(iso(dt))) map.set(iso(dt), []);
+  }
+  if (view === "month" && DATA.days.length) {
+    const last = (DATA.today || DATA.days[DATA.days.length - 1].d).slice(0, 7);
+    for (const dt = parse(DATA.days[0].d.slice(0, 7) + "-01"); iso(dt).slice(0, 7) <= last; dt.setMonth(dt.getMonth() + 1)) if (!map.has(iso(dt).slice(0, 7))) map.set(iso(dt).slice(0, 7), []);
+  }
   return [...map.keys()].sort().slice(-LIMITS[view]).map(k => ({ key: k, ...agg(map.get(k)) }));
 }
 const fmtWpm = v => v == null ? "–" : Math.round(v).toString();
