@@ -598,6 +598,16 @@ class ReaderBehaviour(unittest.TestCase):
         b.close()
         self.assertEqual((self.r.repeat_delay_ms, self.r.repeat_rate), (400, 40))
 
+    def test_live_is_not_recomputed_without_new_keys(self):
+        now = int(time.time() * 1000) - 9000
+        for i in range(40):
+            self.r.record(now + 150 * i, 1)
+        first = self.r.stats()["live"]
+        with unittest.mock.patch.object(core, "live", side_effect=AssertionError):
+            for _ in range(5):
+                self.assertEqual(self.r.stats()["live"], first)
+        self.assertIsNotNone(first)
+
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
             self.mod.save_day(day, self.mod.array.array("i", stream(101, gap)))

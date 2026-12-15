@@ -256,6 +256,7 @@ class Reader:
         self.last_key_mono = 0.0
         self.today_summary = None
         self.session_summary = None
+        self.live_value = None
         self.summary_dirty = True
         self.day_cache: dict[str, dict] = {}
         self.report_dirty = True
@@ -638,6 +639,7 @@ class Reader:
         if self.summary_dirty:
             self.today_summary = core.summarize(self.today, s)
             self.session_summary = core.summarize(self.session, s)
+            self.live_value = core.live(self.session, s)
             self.summary_dirty = False
         today = self.today_summary
         now = dt.date.fromisoformat(self.day)
@@ -660,7 +662,7 @@ class Reader:
             "type": "stats",
             "status": status,
             "devices": len(self.devices),
-            "live": None if (v := core.live(self.session, s)) is None else round(v, 1),
+            "live": None if self.live_value is None else round(self.live_value, 1),
             "idle": idle,
             "paused": self.paused,
             "ignored": self.ignored,
@@ -710,7 +712,7 @@ class Reader:
                 self.connect_hypr()
                 self.check_settings_file()
                 last_scan = now
-            for key, _ in self.sel.select(timeout=0.25):
+            for key, _ in self.sel.select(timeout=max(0.05, last_emit + 1.0 - time.monotonic())):
                 kind, path = key.data
                 if kind == "dev":
                     self.read_device(path, key.fd)
