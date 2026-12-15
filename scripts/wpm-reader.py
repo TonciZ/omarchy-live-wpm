@@ -567,7 +567,8 @@ class Reader:
         if not data:
             self.sel.unregister(sys.stdin.fileno())
             self.stdin_open = False
-            return
+            self.flush()
+            sys.exit(0)
         self.stdin_buf += data
         *lines, self.stdin_buf = self.stdin_buf.split(b"\n")
         for line in lines:

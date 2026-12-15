@@ -8,6 +8,7 @@ import tempfile
 import time
 import types
 import unittest
+import unittest.mock
 
 SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
 sys.path.insert(0, SCRIPTS)
@@ -529,6 +530,17 @@ class ReaderBehaviour(unittest.TestCase):
         now = int(time.time() * 1000)
         flushes = self.run_loop(30, lambda: self.r.record(now + 1000 * len(self.r.today), 1))
         self.assertLessEqual(len(flushes), 3)
+
+    def test_stdin_closed_saves_and_exits(self):
+        rfd, wfd = os.pipe()
+        os.close(wfd)
+        self.r.sel.register(rfd, self.mod.selectors.EVENT_READ, ("stdin", None))
+        self.r.record(int(time.time() * 1000), 1)
+        with open(rfd, "rb") as stdin, unittest.mock.patch.object(sys, "stdin", stdin), \
+                self.assertRaises(SystemExit) as done:
+            self.r.read_stdin()
+        self.assertEqual(done.exception.code, 0)
+        self.assertTrue(os.path.exists(self.mod.day_path(self.r.day)))
 
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
