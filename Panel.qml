@@ -116,6 +116,7 @@ Panel {
           width: parent.width
           spacing: Style.space(2)
           Text {
+            textFormat: Text.PlainText
             text: "Live WPM"
             color: root.fg
             font.family: root.fontFamily
@@ -123,6 +124,7 @@ Panel {
             font.bold: true
           }
           Text {
+            textFormat: Text.PlainText
             text: root.stateText.toUpperCase() + root.stateSuffix
             color: root.dim
             font.family: root.fontFamily
@@ -156,6 +158,7 @@ Panel {
               required property var modelData
               width: column.width / 3
               Text {
+                textFormat: Text.PlainText
                 text: root.n(modelData.value)
                 color: root.fg
                 font.family: root.fontFamily
@@ -163,6 +166,7 @@ Panel {
                 font.bold: true
               }
               Text {
+                textFormat: Text.PlainText
                 text: modelData.label
                 color: root.dim
                 font.family: root.fontFamily
@@ -193,6 +197,7 @@ Panel {
               readonly property var d: root.st ? root.st[modelData.key] : null
               width: column.width
               Text {
+                textFormat: Text.PlainText
                 width: parent.width * 0.4
                 text: modelData.label
                 color: root.fg
@@ -200,6 +205,7 @@ Panel {
                 font.pixelSize: Style.font.bodySmall
               }
               Text {
+                textFormat: Text.PlainText
                 width: parent.width * 0.2
                 text: root.n(d ? d.wpm : null)
                 color: root.fg
@@ -209,6 +215,7 @@ Panel {
                 horizontalAlignment: Text.AlignRight
               }
               Text {
+                textFormat: Text.PlainText
                 width: parent.width * 0.2
                 text: root.n(d ? d.peak : null)
                 color: root.dim
@@ -217,6 +224,7 @@ Panel {
                 horizontalAlignment: Text.AlignRight
               }
               Text {
+                textFormat: Text.PlainText
                 width: parent.width * 0.2
                 text: root.dur(d ? d.active_s : 0)
                 color: root.dim
@@ -253,6 +261,7 @@ Panel {
               width: parent.width
               implicitHeight: labelText.implicitHeight
               Text {
+                textFormat: Text.PlainText
                 id: labelText
                 text: settingRow.modelData.label + "  "
                 color: root.fg
@@ -260,6 +269,7 @@ Panel {
                 font.pixelSize: Style.font.bodySmall
               }
               Text {
+                textFormat: Text.PlainText
                 anchors.left: labelText.right
                 anchors.right: valueText.left
                 anchors.rightMargin: Style.space(6)
@@ -271,6 +281,7 @@ Panel {
                 font.pixelSize: Style.font.caption
               }
               Text {
+                textFormat: Text.PlainText
                 id: valueText
                 anchors.right: parent.right
                 text: root.fmt(settingRow.modelData.key, settingRow.snap(slider.liveValue))
@@ -358,6 +369,7 @@ Panel {
               width: column.width
               implicitHeight: removeButton.height
               Text {
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.right: removeButton.left
                 anchors.verticalCenter: parent.verticalCenter
@@ -381,6 +393,7 @@ Panel {
             }
           }
           Text {
+            textFormat: Text.PlainText
             visible: root.cfg && root.cfg.ignore_apps.length === 0
             text: "Nothing ignored"
             color: root.dim
