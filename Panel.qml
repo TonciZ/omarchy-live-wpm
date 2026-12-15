@@ -84,7 +84,12 @@ Panel {
         ? "  ·  today " + root.n(root.st.today.wpm) + " wpm, " + root.dur(root.st.today.active_s) : "")
       + (root.st === null && root.svc && root.svc.detail
         ? " · " + (root.svc.detail.length > 80 ? root.svc.detail.slice(0, 80) + "…" : root.svc.detail) : "")
-    onPressed: function() { root.toggle() }
+      + (root.st ? (root.paused ? "  ·  right-click resumes" : "  ·  right-click pauses, middle-click opens history") : "")
+    onPressed: function(b) {
+      if (root.svc && root.st && b === Qt.RightButton) root.svc.togglePause()
+      else if (root.svc && root.st && b === Qt.MiddleButton) root.svc.openReport()
+      else root.toggle()
+    }
 
     Rectangle {
       width: Math.max(5, Math.round(Style.font.caption * 0.45))

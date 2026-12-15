@@ -4,7 +4,7 @@ Status: accepted
 
 ## Decision
 
-One reader process serves every bar, and it repeats unchanged output every 10 s so the widget knows it is alive. The shell has no green, so the widget reads it from the theme file. Leading spaces in the bar label reserve room for the activity dot. The report keeps its selected period in the URL hash so the 60 s refresh does not lose it. The widget treats 25 s without a line (the heartbeat is 10 s) as a stopped reader, clears the stale numbers and shows the reader's last stderr line. The shell SIGKILLs the reader when it restarts, so the reader also saves typing about 5 s after it stops, at most once every 10 s, besides the regular save every 60 s.
+One reader process serves every bar, and it repeats unchanged output every 10 s so the widget knows it is alive. The shell has no green, so the widget reads it from the theme file. Leading spaces in the bar label reserve room for the activity dot. The report keeps its selected period in the URL hash so the 60 s refresh does not lose it. The widget treats 25 s without a line (the heartbeat is 10 s) as a stopped reader, clears the stale numbers and shows the reader's last stderr line. The shell SIGKILLs the reader when it restarts, so the reader also saves typing about 5 s after it stops, at most once every 10 s, besides the regular save every 60 s. A right-click on the bar label pauses or resumes and a middle-click opens the history page, as stock bar widgets give the other buttons a quick action. While the reader is stopped, every button opens the popup instead, so the error stays in sight and no command is sent to a reader that cannot take it.
 
 ## Notes moved from the code
 

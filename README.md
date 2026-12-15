@@ -142,7 +142,8 @@ needs no keyboard.
 
 ## The popup
 
-Click the bar label.
+Click the bar label. Right-click it to pause or resume counting, and
+middle-click it to open the history page, without opening the popup.
 
 - **Live, session and session peak** at the top.
 - **History** rows with speed, peak and typing time.
@@ -177,6 +178,9 @@ omarchy-shell io.github.tonciz.live-wpm state
 ```
 
 `state` prints the current numbers as JSON.
+
+`togglePause` and `openReport` do the same as a right-click and a
+middle-click on the bar label, so you can bind them to a hotkey.
 
 ## Limits
 
