@@ -608,6 +608,18 @@ class ReaderBehaviour(unittest.TestCase):
                 self.assertEqual(self.r.stats()["live"], first)
         self.assertIsNotNone(first)
 
+    def test_ignore_says_whether_the_app_or_the_title_matched(self):
+        self.r.apply_settings({**self.r.settings, "ignore_apps": GAME_PATTERNS}, persist=False)
+        self.r.app, self.r.title = "chromium", "Fortnite on GeForce NOW"
+        self.r.update_ignored()
+        self.assertEqual((self.r.ignored, self.r.stats()["ignored_by"]), (True, "title"))
+        self.r.app, self.r.title = "com.nvidia.geforcenow", "x"
+        self.r.update_ignored()
+        self.assertEqual((self.r.ignored, self.r.stats()["ignored_by"]), (True, "app"))
+        self.r.app, self.r.title = "chromium", "Gmail"
+        self.r.update_ignored()
+        self.assertEqual((self.r.ignored, self.r.stats()["ignored_by"]), (False, ""))
+
     def test_week_is_sum_of_chars_over_time(self):
         for day, gap in (("2026-11-02", 200), ("2026-11-03", 100)):
             self.mod.save_day(day, self.mod.array.array("i", stream(101, gap)))

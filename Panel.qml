@@ -56,10 +56,12 @@ Panel {
     if (st.status === "permission-denied") return "No keyboard access (input group)"
     if (st.status !== "ready") return "No keyboard found"
     if (paused) return "Paused"
-    if (ignored) return "Ignored app · " + st.app
+    if (ignored) return st.ignored_by === "title" ? "Ignored window title" : "Ignored app"
     if (idle) return "Idle"
     return "Typing"
   }
+  readonly property string stateSuffix: root.st && root.st.status === "ready" && !root.paused && root.ignored
+    && root.st.ignored_by !== "title" ? " · " + root.st.app : ""
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
@@ -72,7 +74,7 @@ Panel {
     fontSize: Style.font.caption
     horizontalMargin: 6
     dimmed: root.liveWpm === null && !root.paused
-    tooltipText: "Typing speed: " + root.stateText
+    tooltipText: "Typing speed: " + root.stateText + root.stateSuffix
       + (root.st === null && root.svc && root.svc.detail ? " · " + root.svc.detail : "")
     onPressed: function() { root.toggle() }
 
@@ -121,7 +123,7 @@ Panel {
             font.bold: true
           }
           Text {
-            text: root.stateText.toUpperCase()
+            text: root.stateText.toUpperCase() + root.stateSuffix
             color: root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
@@ -386,12 +388,13 @@ Panel {
         Button {
           width: parent.width
           readonly property string app: root.st ? String(root.st.app || "") : ""
-          text: app === "" ? "Ignore current app" : (root.ignored ? "Already ignored: " : "Ignore current app: ") + app
+          readonly property bool appIgnored: root.ignored && root.st && root.st.ignored_by !== "title"
+          text: app === "" ? "Ignore current app" : (appIgnored ? "Already ignored: " : "Ignore current app: ") + app
           fontSize: Style.font.bodySmall
           foreground: root.fg
           fontFamily: root.fontFamily
           bordered: true
-          enabled: app !== "" && !root.ignored
+          enabled: app !== "" && !appIgnored
           onClicked: if (root.svc) root.svc.ignoreCurrent()
         }
       }

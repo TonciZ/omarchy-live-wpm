@@ -242,6 +242,7 @@ class Reader:
         self.title = ""
         self.address = ""
         self.ignored = False
+        self.ignored_by = ""
         self.hypr: socket.socket | None = None
         self.hypr_buf = b""
         self.stdin_buf = b""
@@ -404,8 +405,10 @@ class Reader:
         self.record(ms, -extra)
 
     def update_ignored(self) -> None:
-        ignored = any(r.fullmatch(self.app) or r.fullmatch(self.title)
-                      for r in self.ignore_re if self.app or self.title)
+        by_app = any(r.fullmatch(self.app) for r in self.ignore_re) if self.app else False
+        by_title = any(r.fullmatch(self.title) for r in self.ignore_re) if self.title else False
+        ignored = by_app or by_title
+        self.ignored_by = "app" if by_app else ("title" if by_title else "")
         if ignored != self.ignored:
             self.ignored = ignored
             self.last_ms = None
@@ -666,6 +669,7 @@ class Reader:
             "idle": idle,
             "paused": self.paused,
             "ignored": self.ignored,
+            "ignored_by": self.ignored_by,
             "app": self.app[:80],
             "session": round_stat(self.session_summary),
             "today": round_stat(core.combine([today])),
