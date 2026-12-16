@@ -659,6 +659,34 @@ class ReaderBehaviour(unittest.TestCase):
         self.assertIn('"min_ms":%d' % core.STAT_MIN_ACTIVE_MS, page)
         self.assertIn("const MIN_MS = DATA.min_ms;", page)
 
+    def test_a_pipe_in_place_of_a_data_file_does_not_block(self):
+        os.makedirs(self.mod.CONFIG_DIR, exist_ok=True)
+        os.makedirs(self.mod.DAYS_DIR, exist_ok=True)
+        for path in (self.mod.SETTINGS_PATH, self.mod.day_path("2026-01-02")):
+            if os.path.exists(path):
+                os.unlink(path)
+            os.mkfifo(path)
+        self.assertEqual(self.mod.load_settings(), self.mod.core.default_settings())
+        self.assertEqual(len(self.mod.load_day("2026-01-02")), 0)
+
+    def test_lock_down_leaves_the_target_of_a_link_alone(self):
+        os.makedirs(self.mod.STATE_DIR, exist_ok=True)
+        target = os.path.join(os.path.dirname(self.mod.STATE_DIR), "outside")
+        with open(target, "w") as f:
+            f.write("x")
+        os.chmod(target, 0o644)
+        link = os.path.join(self.mod.STATE_DIR, "link")
+        os.symlink(target, link)
+        self.mod.lock_down()
+        self.assertEqual(os.stat(target).st_mode & 0o777, 0o644)
+
+    def test_the_report_escapes_every_angle_bracket(self):
+        r = self.mod.Reader(print_mode=True)
+        r.settings["ignore_apps"] = ["<!--<script>"]
+        self.assertTrue(r.write_report())
+        with open(self.mod.REPORT_PATH, encoding="utf-8") as f:
+            self.assertNotIn("<!--<script>", f.read())
+
 
 if __name__ == "__main__":
     unittest.main()

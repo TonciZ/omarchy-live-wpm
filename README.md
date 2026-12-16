@@ -82,6 +82,9 @@ For every counted key press the plugin saves one number:
 - whether it was a character or a deletion
 - for a deletion, how many letters it took back
 
+It also keeps each day's totals in `summary.json`, so the popup and the history
+page open fast, and one small `paused` file while counting is paused.
+
 It never saves, prints or sends which key was pressed. Key codes are looked at
 only to sort a press into "character", "Backspace" or "ignore". Window titles
 are compared with your ignore list in memory and never saved. Nothing goes

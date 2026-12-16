@@ -41,6 +41,7 @@ import re
 import selectors
 import signal
 import socket
+import stat
 import struct
 import subprocess
 import sys
@@ -77,6 +78,8 @@ TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 FLUSH_EVERY_S = 60
 IDLE_FLUSH_S = 5.0
 MIN_FLUSH_GAP_S = 10.0
+MAX_JSON_BYTES = 16 * 1024 * 1024
+MAX_DAY_BYTES = 64 * 1024 * 1024
 REPEAT_DEFAULT = (600, 25)
 
 
@@ -115,8 +118,11 @@ def lock_down() -> None:
             except OSError:
                 pass
             for name in files:
+                path = os.path.join(root, name)
+                if os.path.islink(path):
+                    continue
                 try:
-                    os.chmod(os.path.join(root, name), 0o600)
+                    os.chmod(path, 0o600)
                 except OSError:
                     pass
 
@@ -133,10 +139,20 @@ def atomic_write(path: str, data: bytes) -> None:
     os.replace(tmp, path)
 
 
+def read_regular(path: str, limit: int) -> bytes:
+    """The content of a regular file of at most limit bytes. Anything else is an
+    OSError, so a pipe or a device in place of a data file cannot block the reader."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(fd, "rb") as f:
+        info = os.fstat(f.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise OSError(errno.EINVAL, "not a regular file of a sane size", path)
+        return f.read(limit)
+
+
 def load_settings() -> dict:
     try:
-        with open(SETTINGS_PATH, encoding="utf-8") as f:
-            return core.clamp_settings(json.load(f))
+        return core.clamp_settings(json.loads(read_regular(SETTINGS_PATH, MAX_JSON_BYTES)))
     except (OSError, ValueError):
         return core.default_settings()
 
@@ -159,8 +175,7 @@ def day_path(day: str) -> str:
 def load_day(day: str) -> array.array:
     events = array.array("i")
     try:
-        with gzip.open(day_path(day), "rb") as f:
-            events.frombytes(f.read())
+        events.frombytes(gzip.decompress(read_regular(day_path(day), MAX_DAY_BYTES)))
     except (OSError, ValueError, EOFError):
         pass
     return events
@@ -280,8 +295,7 @@ class Reader:
         sig = core.math_signature(self.settings)
         cache = {}
         try:
-            with open(SUMMARY_PATH, encoding="utf-8") as f:
-                raw = json.load(f)
+            raw = json.loads(read_regular(SUMMARY_PATH, MAX_JSON_BYTES))
             if raw.get("sig") == sig:
                 cache = raw.get("days", {})
         except (OSError, ValueError, AttributeError):
@@ -325,7 +339,7 @@ class Reader:
                     for d, v in sorted(days.items()) if v.get("keys")]
             data = {"generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "today": self.day,
                     "settings": self.settings, "days": rows, "min_ms": core.STAT_MIN_ACTIVE_MS}
-            blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+            blob = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
             head, rest = template.split("/*DATA*/", 1)
             _, tail = rest.split("/*END*/", 1)
             atomic_write(REPORT_PATH, (head + blob + tail).encode())
@@ -368,8 +382,7 @@ class Reader:
             self.settings_mtime = m
             if os.path.exists(SETTINGS_PATH):
                 try:
-                    with open(SETTINGS_PATH, encoding="utf-8") as f:
-                        raw = json.load(f)
+                    raw = json.loads(read_regular(SETTINGS_PATH, MAX_JSON_BYTES))
                 except (OSError, ValueError):
                     raw = None
                 if not isinstance(raw, dict):
