@@ -15,6 +15,7 @@ Panel {
   readonly property var cfg: st ? st.settings : null
   readonly property var ranges: st ? st.ranges : null
   readonly property bool paused: st ? st.paused === true : false
+  readonly property bool pauseUnsaved: st ? st.pause_saved === false : false
   readonly property bool ignored: st ? st.ignored === true : false
   readonly property bool idle: st ? st.idle === true : true
   readonly property var liveWpm: st ? st.live : null
@@ -60,7 +61,7 @@ Panel {
     if (!st) return svc && svc.status === "error" ? "Reader stopped" : "Starting"
     if (st.status === "permission-denied") return "No keyboard access (input group)"
     if (st.status !== "ready") return "No keyboard found"
-    if (paused) return "Paused"
+    if (paused) return pauseUnsaved ? "Paused, but not saved" : "Paused"
     if (ignored) return st.ignored_by === "title" ? "Ignored window title" : "Ignored app"
     if (idle) return "Idle"
     return "Typing"
@@ -79,6 +80,7 @@ Panel {
     fontSize: Style.font.caption
     horizontalMargin: 6
     dimmed: root.liveWpm === null && !root.paused
+    active: root.pauseUnsaved
     tooltipText: "Typing speed: " + root.stateText + root.stateSuffix
       + (root.st && root.st.today && root.st.today.wpm !== null && root.st.today.wpm !== undefined
         ? "  ·  today " + root.n(root.st.today.wpm) + " wpm, " + root.dur(root.st.today.active_s) : "")
@@ -240,6 +242,18 @@ Panel {
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
             elide: Text.ElideRight
+            width: parent.width
+            textFormat: Text.PlainText
+          }
+          Text {
+            visible: root.pauseUnsaved
+            text: root.paused
+              ? "The pause could not be saved, so counting may be on again after a restart. Is the disk full or read-only? It keeps trying."
+              : "Counting is on, but that could not be saved. It starts paused after a restart."
+            color: root.bar ? root.bar.urgent : root.fg
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.WordWrap
             width: parent.width
             textFormat: Text.PlainText
           }

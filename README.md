@@ -83,7 +83,7 @@ For every counted key press the plugin saves one number:
 - for a deletion, how many letters it took back
 
 It also keeps each day's totals in `summary.json`, so the popup and the history
-page open fast, and one small `paused` file while counting is paused.
+page open fast, and one small file that says whether counting is on or paused.
 
 It never saves, prints or sends which key was pressed. Key codes are looked at
 only to sort a press into "character", "Backspace" or "ignore". Window titles
@@ -98,7 +98,7 @@ Key presses in password fields are counted like any others, as timings. Use
 | One file of timings per day | `~/.local/share/omarchy-live-wpm/days/` |
 | History page | `~/.local/share/omarchy-live-wpm/report.html` |
 | Settings and ignore list | `~/.config/omarchy-live-wpm/settings.json` |
-| Whether you paused it | `~/.local/state/omarchy-live-wpm/paused` |
+| Whether you paused it | `~/.local/state/omarchy-live-wpm/` |
 
 All three folders and every file in them are owner-only (folders `0700`, files
 `0600`), whatever your umask, so other users on the same machine cannot read
@@ -160,8 +160,10 @@ middle-click it to open the history page, without opening the popup.
   | Live window | 10 to 60 s | 30 s |
 
 - **Pause**, **Reset session** and **Reset defaults**. Pause stays on until
-  you resume it, also after a crash, a shell restart or a reboot. Reset
-  defaults keeps your ignore list.
+  you resume it, also after a crash, a shell restart or a reboot. If the
+  pause can't be saved, the widget turns red and says so, and if it can't be
+  sure after a restart, it stays paused until you resume. Reset defaults
+  keeps your ignore list.
 - **Open history in browser** builds the history page and opens it.
 - **Ignored apps.** "Ignore current app" adds the focused app. Entries are
   regular expressions matched against the app class or the window title, so a

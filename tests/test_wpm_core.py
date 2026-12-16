@@ -1,5 +1,6 @@
 import contextlib
 import datetime as dt
+import errno
 import importlib.util
 import io
 import os
@@ -586,6 +587,81 @@ class ReaderBehaviour(unittest.TestCase):
         again.set_paused(False)
         self.assertFalse(os.path.lexists(self.mod.PAUSED_PATH))
         self.assertFalse(self.mod.Reader(print_mode=True).paused)
+
+    def broken_disk(self, *also):
+        """Nothing can be written; with "unlink", nothing can be removed either."""
+        stack = contextlib.ExitStack()
+        stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+        stack.enter_context(unittest.mock.patch.object(
+            self.mod, "atomic_write", side_effect=OSError(errno.ENOSPC, "No space left on device")))
+        for name in also:
+            stack.enter_context(unittest.mock.patch.object(
+                self.mod.os, name, side_effect=OSError(errno.EROFS, "Read-only file system")))
+        return stack
+
+    def restart(self):
+        r = self.mod.Reader(print_mode=True)
+        r.claim_counting()
+        return r
+
+    def test_first_start_counts_and_a_restart_keeps_counting(self):
+        self.assertFalse(self.restart().paused)
+        self.assertFalse(self.restart().paused)
+
+    def test_pause_on_a_full_disk_survives_a_restart(self):
+        r = self.restart()
+        with self.broken_disk():
+            r.set_paused(True)
+        self.assertTrue(r.stats()["pause_saved"])
+        self.assertTrue(self.restart().paused)
+
+    def test_pause_that_cannot_be_saved_is_reported_and_retried(self):
+        r = self.restart()
+        with self.broken_disk("unlink"):
+            r.set_paused(True)
+            self.assertTrue(r.paused)
+            self.assertFalse(r.stats()["pause_saved"])
+            self.assertTrue(self.restart().paused)
+        r.save_pause()
+        self.assertTrue(r.stats()["pause_saved"])
+        self.assertTrue(self.restart().paused)
+
+    def test_typing_that_cannot_be_saved_is_kept_and_saved_later(self):
+        r = self.restart()
+        first, second = r.day, "2099-01-02"
+        r.today.append(core.encode(None, 1))
+        r.dirty = True
+        with self.broken_disk():
+            r.flush()
+            self.assertTrue(r.dirty)
+            r.command({"cmd": "settings", "live_window_s": 40})
+            self.assertEqual(r.settings["live_window_s"], 40)
+            r.roll_day(second)
+        self.assertEqual(len(r.today), 0)
+        r.flush()
+        self.assertEqual(len(self.mod.load_day(first)), 1)
+        self.assertEqual(r.unsaved_days, {})
+
+    def test_resume_that_cannot_be_saved_starts_paused(self):
+        r = self.restart()
+        r.set_paused(True)
+        with self.broken_disk("unlink"):
+            r.set_paused(False)
+        self.assertFalse(r.paused)
+        self.assertFalse(r.stats()["pause_saved"])
+        self.assertTrue(self.restart().paused)
+
+    def test_missing_pause_state_means_paused_until_resumed(self):
+        r = self.restart()
+        os.unlink(self.mod.COUNTING_PATH)
+        r = self.restart()
+        self.assertTrue(r.paused)
+        r.set_paused(False)
+        self.assertFalse(self.restart().paused)
+
+    def test_building_the_report_leaves_the_pause_state_alone(self):
+        self.mod.Reader(print_mode=True).write_report()
+        self.assertFalse(os.path.lexists(self.mod.STATE_DIR))
 
     def test_unreadable_pause_file_still_means_paused(self):
         self.mod.private_dir(self.mod.STATE_DIR)

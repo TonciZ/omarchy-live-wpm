@@ -23,7 +23,8 @@ SIGUSR1 toggles pause. SIGTERM/SIGINT flush and exit.
 
 Data:   ~/.local/share/omarchy-live-wpm/days/YYYY-MM-DD.gaps.gz, summary.json
 Config: ~/.config/omarchy-live-wpm/settings.json
-State:  ~/.local/state/omarchy-live-wpm/paused (present while paused; kept until resumed)
+State:  ~/.local/state/omarchy-live-wpm/counting (present while counting is allowed; no file means paused)
+        ~/.local/state/omarchy-live-wpm/paused (present while paused; wins over counting)
 """
 
 from __future__ import annotations
@@ -73,6 +74,7 @@ CONFIG_DIR = os.environ.get("XDG_CONFIG_HOME", HOME + "/.config") + "/omarchy-li
 SETTINGS_PATH = CONFIG_DIR + "/settings.json"
 STATE_DIR = os.environ.get("XDG_STATE_HOME", HOME + "/.local/state") + "/omarchy-live-wpm"
 PAUSED_PATH = STATE_DIR + "/paused"
+COUNTING_PATH = STATE_DIR + "/counting"
 REPORT_PATH = DATA_DIR + "/report.html"
 TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "report", "template.html")
 FLUSH_EVERY_S = 60
@@ -185,6 +187,15 @@ def save_day(day: str, events: array.array) -> None:
     atomic_write(day_path(day), gzip.compress(events.tobytes()))
 
 
+def saved(what: str, write, *args) -> bool:
+    try:
+        write(*args)
+    except OSError as e:
+        print(f"wpm-reader: could not save {what}: {e}", file=sys.stderr, flush=True)
+        return False
+    return True
+
+
 def local_day(ms: int) -> str:
     return dt.datetime.fromtimestamp(ms / 1000).date().isoformat()
 
@@ -238,14 +249,34 @@ def is_keyboard(fd: int) -> bool:
         return False
 
 
-def load_paused() -> bool:
+def is_absent(path: str) -> bool:
     try:
-        os.lstat(PAUSED_PATH)
+        os.lstat(path)
     except FileNotFoundError:
-        return False
-    except OSError:
         return True
-    return True
+    except OSError:
+        return False
+    return False
+
+
+def load_paused() -> bool:
+    if not is_absent(PAUSED_PATH):
+        return True
+    if os.path.lexists(COUNTING_PATH):
+        return False
+    return not is_absent(STATE_DIR)
+
+
+def remove(path: str) -> None:
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        return
+    fd = os.open(os.path.dirname(path), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 class Reader:
@@ -266,6 +297,7 @@ class Reader:
         self.settings_mtime = settings_mtime()
         self.ignore_re = compile_ignore(self.settings["ignore_apps"])
         self.paused = load_paused()
+        self.pause_saved = True
         self.app = ""
         self.title = ""
         self.address = ""
@@ -281,6 +313,7 @@ class Reader:
         self.session = array.array("i")
         self.last_ms: int | None = None
         self.dirty = False
+        self.unsaved_days: dict[str, array.array] = {}
         self.last_flush = time.monotonic()
         self.last_key_mono = 0.0
         self.today_summary = None
@@ -314,11 +347,14 @@ class Reader:
 
     def save_day_cache(self) -> None:
         payload = {"sig": core.math_signature(self.settings), "days": self.day_cache}
-        atomic_write(SUMMARY_PATH, json.dumps(payload, separators=(",", ":")).encode())
+        saved("the daily totals", atomic_write, SUMMARY_PATH,
+              json.dumps(payload, separators=(",", ":")).encode())
 
     def flush(self) -> None:
-        if self.dirty:
-            save_day(self.day, self.today)
+        for day in list(self.unsaved_days):
+            if saved("typing", save_day, day, self.unsaved_days[day]):
+                del self.unsaved_days[day]
+        if self.dirty and saved("typing", save_day, self.day, self.today):
             self.dirty = False
             self.report_dirty = True
         if self.report_dirty:
@@ -355,8 +391,11 @@ class Reader:
         if s["keys"]:
             self.day_cache[self.day] = {k: s[k] for k in ("chars", "active_ms", "peak", "bursts", "keys")}
             self.save_day_cache()
+        if self.dirty:
+            self.unsaved_days[self.day] = self.today
+            self.dirty = False
         self.day = new_day
-        self.today = load_day(new_day)
+        self.today = self.unsaved_days.pop(new_day, None) or load_day(new_day)
         self.last_ms = None
         self.summary_dirty = True
         self.write_report()
@@ -368,7 +407,7 @@ class Reader:
         self.ignore_re = compile_ignore(new["ignore_apps"])
         self.update_ignored()
         if persist:
-            save_settings(new)
+            saved("the settings", save_settings, new)
             self.settings_mtime = settings_mtime()
         if core.math_signature(new) != old_sig:
             self.day_cache = {}
@@ -410,17 +449,33 @@ class Reader:
         self.last_key_mono = time.monotonic()
         self.summary_dirty = True
 
+    def save_pause(self) -> OSError | None:
+        error = None
+        if self.paused:
+            steps = (lambda: remove(COUNTING_PATH), lambda: atomic_write(PAUSED_PATH, b"1\n"))
+        else:
+            steps = (lambda: atomic_write(COUNTING_PATH, b"1\n"), lambda: remove(PAUSED_PATH))
+        for step in steps:
+            try:
+                step()
+            except OSError as e:
+                error = e
+        self.pause_saved = load_paused() == self.paused
+        return error
+
+    def claim_counting(self) -> None:
+        if self.paused:
+            return
+        try:
+            atomic_write(COUNTING_PATH, b"1\n")
+        except OSError:
+            self.set_paused(True)
+
     def set_paused(self, paused: bool) -> None:
         self.paused = paused
-        try:
-            if paused:
-                atomic_write(PAUSED_PATH, b"1\n")
-            else:
-                os.unlink(PAUSED_PATH)
-        except FileNotFoundError:
-            pass
-        except OSError as e:
-            print(f"wpm-reader: could not save the pause state: {e}", file=sys.stderr, flush=True)
+        error = self.save_pause()
+        if not self.pause_saved:
+            print(f"wpm-reader: could not save the pause state: {error}", file=sys.stderr, flush=True)
         self.last_ms = None
         self.back_down_ms = None
         self.words.reset()
@@ -703,6 +758,7 @@ class Reader:
             "live": None if self.live_value is None else round(self.live_value, 1),
             "idle": idle,
             "paused": self.paused,
+            "pause_saved": self.pause_saved,
             "ignored": self.ignored,
             "ignored_by": self.ignored_by,
             "app": self.app[:80],
@@ -742,6 +798,7 @@ class Reader:
                 self.sel.register(sys.stdin.fileno(), selectors.EVENT_READ, ("stdin", None))
             except (OSError, ValueError):
                 self.stdin_open = False
+        self.claim_counting()
         last_scan = 0.0
         last_emit = 0.0
         while True:
@@ -750,6 +807,8 @@ class Reader:
                 self.rescan()
                 self.connect_hypr()
                 self.check_settings_file()
+                if not self.pause_saved:
+                    self.save_pause()
                 last_scan = now
             for key, _ in self.sel.select(timeout=max(0.05, last_emit + 1.0 - time.monotonic())):
                 kind, path = key.data
